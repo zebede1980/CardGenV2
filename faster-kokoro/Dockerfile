@@ -37,6 +37,9 @@ snapshot_download(KOKORO_REPO, revision=KOKORO_REVISION, allow_patterns=["voices
 EOF
 ENV HF_HUB_OFFLINE=1
 
+# Added voice packs go here (see EXTRA_VOICES_DIR in server.py)
+RUN mkdir /voices
+
 WORKDIR /app
 COPY server.py .
 EXPOSE 8880

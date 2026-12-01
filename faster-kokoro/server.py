@@ -58,9 +58,17 @@ def _voice_files() -> dict[str, str]:
     return {p.stem: str(p) for p in sorted((root / "voices").glob("*.pt")) if p.stem[0] in SUPPORTED_LANGS}
 
 
-VOICE_FILES = _voice_files()
-VOICES = list(VOICE_FILES)
-VOICE_SET = set(VOICES)
+STOCK_VOICES = _voice_files()
+# Voice packs added while running (kokoro-voices copies them in). A stock name
+# always means the stock voice.
+EXTRA_VOICES_DIR = Path(os.environ.get("EXTRA_VOICES_DIR", "/voices"))
+
+
+def _all_voices() -> dict[str, str]:
+    extra = {p.stem: str(p) for p in sorted(EXTRA_VOICES_DIR.glob("*.pt")) if p.stem[0] in SUPPORTED_LANGS}
+    return {**extra, **STOCK_VOICES}
+
+
 BLEND_PART = re.compile(r"^\s*([a-z]{2}_[a-z0-9_]+)\s*(?:\(\s*([0-9]*\.?[0-9]+)\s*\))?\s*$")
 
 
@@ -70,12 +78,13 @@ class BadRequest(Exception):
 
 def _parse_voice(spec: str) -> list[tuple[str, float]]:
     parts = []
+    known = _all_voices()
     for raw in re.split(r"[+,]", spec or ""):
         if not raw.strip():
             continue
         m = BLEND_PART.match(raw)
-        if not m or m.group(1) not in VOICE_SET:
-            raise BadRequest(f"Voice '{raw.strip()}' not found. Available voices: {', '.join(VOICES)}")
+        if not m or m.group(1) not in known:
+            raise BadRequest(f"Voice '{raw.strip()}' not found. Available voices: {', '.join(known)}")
         weight = float(m.group(2)) if m.group(2) else 1.0
         if weight <= 0:
             raise BadRequest(f"Voice weight must be above zero in '{raw.strip()}'")
@@ -85,19 +94,21 @@ def _parse_voice(spec: str) -> list[tuple[str, float]]:
     return parts
 
 
-_pack_cache: dict[str, torch.Tensor] = {}
+_pack_cache: dict[tuple, torch.Tensor] = {}
 
 
 def _voice_pack(spec: str, parts: list[tuple[str, float]]):
     lang = parts[0][0][0]
     pipeline = tts._pipeline(lang)
-    if spec not in _pack_cache:
+    files = [Path(_all_voices()[name]) for name, _ in parts]
+    key = (spec, *(f.stat().st_mtime_ns for f in files))  # a replaced pack is reloaded
+    if key not in _pack_cache:
         total = sum(w for _, w in parts)
-        pack = sum(pipeline.load_single_voice(VOICE_FILES[name]) * (w / total) for name, w in parts)
+        pack = sum(torch.load(f, weights_only=True) * (w / total) for f, (_, w) in zip(files, parts))
         if len(_pack_cache) > 64:
             _pack_cache.clear()
-        _pack_cache[spec] = pack.to(tts.device)
-    return pipeline, _pack_cache[spec]
+        _pack_cache[key] = pack.to(tts.device)
+    return pipeline, _pack_cache[key]
 
 
 def _pieces(pipeline, text: str) -> list[str]:
@@ -124,12 +135,12 @@ def _error(status: int, message: str, kind: str = "validation_error"):
 
 @app.get("/health")
 def health():
-    return {"status": "healthy", "engine": "faster-kokoro", "voices": len(VOICES)}
+    return {"status": "healthy", "engine": "faster-kokoro", "voices": len(_all_voices())}
 
 
 @app.get("/v1/audio/voices")
 def voices():
-    return {"voices": VOICES}
+    return {"voices": list(_all_voices())}
 
 
 @app.get("/v1/models")
@@ -195,4 +206,4 @@ async def warm():
         pipeline, pack = _voice_pack(v, [(v, 1.0)])
         for ph in _pieces(pipeline, "Hello there."):
             tts._waveform(ph, pack, 1.0)
-    log.info("ready: %d voices", len(VOICES))
+    log.info("ready: %d voices", len(STOCK_VOICES))

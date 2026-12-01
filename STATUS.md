@@ -464,6 +464,12 @@ speaking the same `/v1/audio/speech` and `/v1/audio/voices` as kokoro-fastapi, w
 - **After deploying (`663f90e`):** through the live proxy (throwaway user): `bf_alice` answered by Faster
   Kokoro (76 chars, 4.8 s of audio in 0.72 s), `af_v0bella` fell back to stock (3.1 s), voice list still 67.
   Live compose backed up as `docker-compose.yml.bak-20261119-fasterkokoro`. **To try:** Story Mode on the iPhone.
+- **Added voices (2026-12-01, pushed, not deployed):** `faster-kokoro` also reads `/voices/*.pt` (`EXTRA_VOICES_DIR`),
+  looked up per request, so a pack copied in works without a restart and a replaced one is reloaded; a stock name
+  always means the stock voice. The packs come from the separate `kokoro-voices` tool on the PC, which copies them into
+  `kokoro-tts` and `faster-kokoro`. A recreated container loses them until that tool copies them again. Tested: the new
+  `server.py` on the real engine in a throwaway container (new voice, blend, stock). **To deploy:** rebuild
+  `faster-kokoro`; until then an added voice falls back to stock `kokoro-tts`.
 
 ## Character Gen backend-driven (2026-11-19) — phases 0–3a, cast, the Revise group and picture landing **deployed 2026-11-19 (`223472e`)**
 
