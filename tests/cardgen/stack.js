@@ -105,6 +105,7 @@ Flat Yorkshire vowels, few words.`;
 
 function replyKind(body) {
   const text = (body.messages || []).map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+  if (/Generate exactly 4 ideas/.test(text)) return "ideas";
   if (/You revise personas for AI roleplay/.test(text)) return "persona-revise";
   if (/You are a persona creator/.test(text)) return "persona";
   if (/Revise the following character according to this request/.test(text)) return "revise";
@@ -162,6 +163,12 @@ const REPLIES = {
   // Messy on purpose: the page's parser folds "Sci Fi" and "ELF", drops the duplicate.
   tags: '["female", "Sci Fi", "ELF", "knight", "dominant", "romance", "nsfw", "female", "lighthouse keeper"]',
   describe: "A 35mm film photo of a lighthouse on a rocky point at dusk, its lamp lit, waves breaking below, warm orange sky fading to blue.",
+  ideas: [
+    "1. **Mara Quill** — A lighthouse keeper who collects other people's letters and never sends her own.",
+    "2. **Tobias Venn** — A retired cartographer mapping a town that keeps rearranging itself.",
+    "3. **Ines Halloway** — A night-ferry pilot who owes a debt to the river.",
+    "4. **Corin Ashe** — A travelling glassblower whose pieces show the buyer's worst memory.",
+  ].join("\n"),
   other: "A plain reply.",
 };
 

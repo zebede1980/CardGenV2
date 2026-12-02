@@ -173,8 +173,14 @@ Object.assign(CharacterGeneratorApp.prototype, {
         <div class="batch-card-section">
           <div class="batch-card-text">${escapeHtml(idea.description)}</div>
         </div>
+        <label class="batch-steer-label" for="batch-steer-${idx}">Steer this one (optional)</label>
+        <textarea id="batch-steer-${idx}" class="input batch-steer" rows="2" maxlength="1000"
+          placeholder="e.g. make her older, set it in 1890s London"></textarea>
         <button class="btn-primary batch-pick-btn" data-action="pick-batch" data-idx="${idx}">✨ Generate This Character</button>
       `;
+      const steerBox = card.querySelector(".batch-steer");
+      steerBox.value = idea.steer || "";
+      steerBox.addEventListener("input", () => { idea.steer = steerBox.value; });
       grid.appendChild(card);
     });
   },
@@ -188,6 +194,8 @@ Object.assign(CharacterGeneratorApp.prototype, {
     }
     const idea = this._batchIdeas[idx];
     if (!idea) return;
+    // Read from the box as well: an iOS autocorrect or dictation can change it without an input event.
+    const steer = (document.getElementById(`batch-steer-${idx}`)?.value ?? idea.steer ?? "").trim();
 
     this._batchSelectedIdx = idx;
     this.closeBatchModal();
@@ -204,6 +212,10 @@ Object.assign(CharacterGeneratorApp.prototype, {
     let effectiveConcept = concept
       ? `\n\nPLAYER'S BRIEF (authoritative — honour every requirement in it, including any pacing, length, tone or style requirements):\n${concept}\n\nCHOSEN DIRECTION (use this to shape the character's identity and story; where it conflicts with the brief, the brief wins):\n${idea.name} — ${idea.description}`
       : `${idea.name}: ${idea.description}`;
+    // Typed after seeing the idea, so it is the player's latest word on it.
+    if (steer) {
+      effectiveConcept += `\n\nPLAYER'S STEER FOR THIS PICK (their latest instruction — follow it; where it conflicts with anything above, the steer wins):\n${steer}`;
+    }
     if (referenceImageDescription) {
       effectiveConcept += `\n\nReference appearance guidance:\n${referenceImageDescription}`;
     }
@@ -258,7 +270,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
       await this.refreshLibraryViews();
       if (!promptSaved) this.showStreamMessage("⚠️ Prompt could not be saved to local library.\n");
 
-      this.showStreamMessage(`🚀 Generating full character from "${idea.name}"...\n\n`);
+      this.showStreamMessage(`🚀 Generating full character from "${idea.name}"${steer ? `, steered: ${steer}` : ""}...\n\n`);
       NewCardMarker.begin({ cardType, pov, mode: "ideas" });
       await this.writeNewCard({
         concept: effectiveConcept, brief: concept, characterName, pov, cardType, stopMark,

@@ -1,11 +1,26 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-02 (🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-02 (🎲 Generate 4 steer box, not deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🎲 Generate 4: steer an idea before it's written (2026-12-02) — committed, not deployed
+
+Character Gen → 🎲 Generate 4 → each idea card has **"Steer this one (optional)"** above ✨ Generate This Character
+(`_renderBatchIdeas` / `handleBatchPick` in `batch-generator.js`). What's typed is added to the concept after the
+chosen direction as `PLAYER'S STEER FOR THIS PICK (their latest instruction — follow it; where it conflicts with
+anything above, the steer wins)`, so it reaches the card call on the page and in a server run alike. Only the picked
+idea's box is used; blank or spaces adds nothing. The progress log says "steered: …". The saved prompt (📚) is
+unchanged: it keeps the brief only.
+- **Fixed on the way (old):** the ideas grid's columns were at least 320 px, wider than the modal on a 320 px phone,
+  so each card was cut off at the right. Now `minmax(min(320px, 100%), 1fr)`.
+- **Tested:** `gen4-steer.test.js` (new, 19: WebKit 390 + 320 dark; steer in the request after the idea, only that
+  idea's, none when blank, typing picks nothing, a server run); runs-page 81. `stack.js` now answers the brainstorm
+  call with four ideas (kind `ideas`). **Not tested:** a real model following a steer; the iPhone.
+- **Deploy:** frontend only.
 
 ## 🎨 Edit a card's portrait in the Playground and save it back (2026-12-02) — deployed 2026-12-02 (`68df53c`, frontend only, `--no-deps`)
 
@@ -206,8 +221,6 @@ Qwen edit can't outpaint). A new ⤢ Extend tab after Reimagine:
 - **Licence note:** AnyPaint LoRA's licence not checked here; MOSS-Image itself is OpenMOSS's.
 
 ## Queue (2026-12-02)
-- **Next: Gen 4 steer box.** Character Gen → Gen 4 popup: when it has come up with an idea, a free-text field
-  where Joe can add a suggestion / steer for the character before it generates. (Asked 2026-12-02.)
 - Possible: 🖌️ Paint an area on hosted edit models (paste-back in the proxy with sharp).
 
 ## 🎭 Personas (2026-11-26) — deployed 2026-11-26 (`991cce8`, storywriterbackend + proxy + frontend)

@@ -2416,7 +2416,8 @@ h6.rcf-heading { font-size: 0.75rem; }
 
 .batch-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    /* min(): on a 320px phone a 320px column is wider than the modal. */
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 1rem;
     margin-top: 1rem;
 }
@@ -2486,9 +2487,29 @@ h6.rcf-heading { font-size: 0.75rem; }
     line-height: 1.5;
 }
 
+.batch-steer-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-soft);
+    margin-top: auto;
+}
+
+/* 16px so iOS doesn't zoom the page when the box is tapped. */
+.batch-steer {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 16px;
+    resize: vertical;
+    min-height: 3.2rem;
+}
+
 .batch-pick-btn {
     margin-top: auto;
     width: 100%;
+}
+
+.batch-steer + .batch-pick-btn {
+    margin-top: 0;
 }
 
 .batch-detail {
