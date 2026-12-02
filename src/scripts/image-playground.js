@@ -190,6 +190,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
     }
 
     document.getElementById("describe-playground-image-btn")?.addEventListener("click", () => this.togglePlaygroundDescription());
+    document.getElementById("newchar-playground-image-btn")?.addEventListener("click", () => this.sendPlaygroundWorkingImageToNewCharacter());
     document.getElementById("playground-describe-use-btn")?.addEventListener("click", () => {
       const text = document.getElementById("playground-describe-text")?.value?.trim();
       const promptEl = document.getElementById("playground-generate-prompt");

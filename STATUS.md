@@ -1,11 +1,23 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-11-26 (⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-02 (🎭 New character from the Playground working image, not deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🎭 New character from the Playground's working image (2026-12-02) — committed, not deployed
+
+Joe had to 💾 Save a picture to the library, then open Library to press 🎭 New character. Now **🎭 New character**
+sits beside 💾 Save and 🔍 Describe under the working image whenever one is loaded
+(`sendPlaygroundWorkingImageToNewCharacter` in `playground-library.js`, sharing `_startNewCharacterFromImage` with the
+library tiles): same question, Character Gen reset, the picture as the reference image, the vision description as an
+upload would. The Playground keeps its working image. A non-data URL goes through `_urlToDataUrl` (proxy-image).
+- **Tested:** `playground.test.js` 72 (new: shown, cancel stays put, accept → Character Gen with the reference image and
+  one vision call, Playground unchanged, row fits at 390 / 320 dark / 430 dark). **Not tested:** the iPhone, a hosted
+  model's http result (only data URLs in the suite).
+- **Deploy:** frontend only.
 
 ## ⤢ Extend rebuilt on Qwen Lightning: green canvas, as an edit (2026-11-26) — deployed 2026-11-26 (`c4e43d7`, proxy + frontend)
 

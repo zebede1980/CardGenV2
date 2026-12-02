@@ -238,6 +238,30 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await describeIdle();
   check("a failed describe leaves no box and frees the button", !(await page.locator("#playground-describe-box").isVisible()));
 
+  // 🎭 New character straight from the working image.
+  const newCharBtn = page.locator("#newchar-playground-image-btn");
+  check("🎭 New character shows beside 💾 Save", await newCharBtn.isVisible());
+  const saveRowBox = await page.locator("#playground-save-row").boundingBox();
+  check("the button row fits the screen at 390px", saveRowBox && saveRowBox.x + saveRowBox.width <= 390, JSON.stringify(saveRowBox));
+  const workingUrl = await page.evaluate(() => window.app.playgroundImageUrl);
+  page.once("dialog", (d) => d.dismiss());
+  await newCharBtn.click();
+  await sleep(300);
+  check("cancelling the question stays on the Playground", await page.locator("#view-playground").isVisible());
+  const callsBeforeNewChar = model.calls.length;
+  page.once("dialog", (d) => d.accept());
+  await newCharBtn.click();
+  await page.waitForSelector("#view-cardgen", { state: "visible", timeout: 10000 });
+  check("accepting opens Character Gen", true);
+  check("the working image becomes the reference image", (await page.evaluate(() => window.app.referenceImageDataUrl)) === workingUrl);
+  await until(async () => (await page.inputValue("#reference-image-description")).length > 0, { what: "reference description" });
+  const visionCall = model.calls.slice(callsBeforeNewChar).find((c) => JSON.stringify(c.body.messages || "").includes("image_url"));
+  check("the vision model describes it, as an upload would", !!visionCall);
+  await page.evaluate(() => document.getElementById("tab-playground")?.click());
+  await page.waitForSelector("#view-playground", { state: "visible" });
+  check("the Playground keeps its working image", (await page.evaluate(() => window.app.playgroundImageUrl)) === workingUrl
+    && await newCharBtn.isVisible());
+
   // Library → Recent.
   await page.click("#pg-tab-library");
   check("Library opens on Saved", (await page.getAttribute("#pg-library-view-saved", "aria-pressed")) === "true");
@@ -284,6 +308,9 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: "dark" });
     await ctx.addInitScript((t) => { try { localStorage.setItem("cardgen_auth_token", t); localStorage.setItem("theme", "dark"); } catch (_) {} }, token);
     const p = await open(ctx);
+    await p.evaluate((url) => { window.app.playgroundImageUrl = url; window.app.updatePlaygroundImagePreview(url); }, PNG);
+    const rowW = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(`💾 / 🔍 / 🎭 row: no sideways scroll at ${width}px dark`, rowW <= 0 && await p.locator("#newchar-playground-image-btn").isVisible(), rowW);
     await p.click("#pg-tab-library");
     await p.click("#pg-library-view-recent");
     await p.waitForFunction(() => document.querySelectorAll("#playground-library-grid > div").length > 0, null, { timeout: 10000 });

@@ -313,15 +313,27 @@ Object.assign(CharacterGeneratorApp.prototype, {
   // upload would have — so by the time the user is looking at the tab, the
   // description field is already filling itself in.
   async sendPlaygroundImageToNewCharacter(row) {
+    await this._startNewCharacterFromImage(() => this._playgroundLibraryDataUrl(row));
+  },
+
+  // The working image itself, without a trip through the library. It stays
+  // in the Playground as it is.
+  async sendPlaygroundWorkingImageToNewCharacter() {
+    const url = this.playgroundImageUrl;
+    if (!url) return;
+    await this._startNewCharacterFromImage(() => this._urlToDataUrl(url));
+  },
+
+  async _startNewCharacterFromImage(loadDataUrl) {
     if (!confirm("Start a new character from this image? Anything unsaved on the Character Generator screen will be cleared.")) {
       return;
     }
 
     let dataUrl;
     try {
-      dataUrl = await this._playgroundLibraryDataUrl(row);
+      dataUrl = await loadDataUrl();
     } catch (error) {
-      console.error("Playground library → new character failed:", error);
+      console.error("Playground → new character failed:", error);
       this.showNotification(`Could not load that image: ${error.message}`, "error", 6000);
       return;
     }
