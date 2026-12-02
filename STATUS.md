@@ -1,11 +1,36 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-02 (📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-02 (🎨 portrait → Playground → back, not deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🎨 Edit a card's portrait in the Playground and save it back (2026-12-02) — committed, not deployed
+
+Character Gen → ⚙️ Image Settings & Controls → **🎨 Playground** (beside 📋 Paste and ✂️ Crop; shown when there is a
+portrait) makes the portrait the Playground's working image, on the ✨ Edit tool. A bar under the picture reads
+"🎭 For <name>'s portrait" with **✓ Save to <name>** (or "Save to card" for a name over 16 characters) and ✕.
+Code: `sendPortraitToPlayground` / `savePlaygroundImageToCard` in `playground-library.js`.
+- **Save does what 📁 Upload does** (Joe's choice): `applyImageFileToCharacter` swaps the portrait, the old one goes to
+  🕰️ History and a History copy is saved; the Library card changes only on 💾 Save to Library. Then it switches to
+  Character Gen. The bar stays, so you can go back, edit more and save again.
+- **The link** (`{ name, cardId, storedId, at }`) is in localStorage `cardgen.playgroundPortrait.v1`, kept 24 h, so
+  after Safari discards the tab a picture reopened from 📚 Library → 🕘 Recent can still be saved back. The card is
+  matched by id (the Library id or the newest History copy, which the link follows after each save), not by name.
+  If Character Gen has another card open it asks, then loads the linked card (newest copy) and saves to it.
+  ✕, or a picture uploaded or pasted from the device, drops the link. 🎨 over a working image asks before replacing it.
+- **Fixed on the way (old bug):** opening the Playground tab also hid Character Gen's `.result-section`, which sits
+  inside `#view-cardgen`, so after visiting the Playground the open card stayed hidden on the way back. The Playground
+  tab no longer hides it. **Roleplay Chat's tab does the same (`chat-handler.js` `setupTabIntegration`); not changed.**
+- **Tested:** `portrait-playground.test.js` (new, 39: WebKit 390 + 320 dark; send, edit, save with the old portrait in
+  History and a History copy stored, the Library card untouched, double tap = one save, another card open (no / yes),
+  tab discarded between edit and save, ✕, upload unlinks, day-old link dropped, the tab round trip); playground 72,
+  paste 34, edit-modes 25, lightbox 28, phase0, landing re-run. **Not tested:** the iPhone; a portrait that is a hosted
+  model's URL (only blob/data in the suite); saving while the History save fails (Upload's own behaviour: it says
+  "uploaded" either way).
+- **Deploy:** frontend only.
 
 ## 📋 Paste a portrait on a phone (2026-12-02) — deployed 2026-12-02 (`24f544d`, frontend only, `--no-deps`)
 
@@ -180,8 +205,10 @@ Qwen edit can't outpaint). A new ⤢ Extend tab after Reimagine:
   - Square with room from a landscape left a faint brightness step at the original's top and bottom edges.
 - **Licence note:** AnyPaint LoRA's licence not checked here; MOSS-Image itself is OpenMOSS's.
 
-## Queue (2026-11-26)
-- Empty. Possible: 🖌️ Paint an area on hosted edit models (paste-back in the proxy with sharp).
+## Queue (2026-12-02)
+- **Next: Gen 4 steer box.** Character Gen → Gen 4 popup: when it has come up with an idea, a free-text field
+  where Joe can add a suggestion / steer for the character before it generates. (Asked 2026-12-02.)
+- Possible: 🖌️ Paint an area on hosted edit models (paste-back in the proxy with sharp).
 
 ## 🎭 Personas (2026-11-26) — deployed 2026-11-26 (`991cce8`, storywriterbackend + proxy + frontend)
 

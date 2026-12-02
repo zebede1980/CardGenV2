@@ -352,4 +352,140 @@ Object.assign(CharacterGeneratorApp.prototype, {
     }
   },
 
+  // ── A card's portrait, edited in the Playground and saved back ────────────
+  // Character Gen → 🎨 Playground makes the portrait the working image and
+  // remembers which card it came from (the link). "✓ Save to <name>" then puts
+  // the working image back as that card's portrait, the same way 📁 Upload does.
+  // The link is kept in localStorage, so after Safari discards the tab a
+  // picture reopened from 📚 Library → Recent can still be saved back.
+
+  _PORTRAIT_LINK_KEY: "cardgen.playgroundPortrait.v1",
+  _PORTRAIT_LINK_MAX_AGE_MS: 24 * 60 * 60 * 1000,
+
+  _initPlaygroundPortraitLink() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this._PORTRAIT_LINK_KEY) || "null");
+      if (saved?.name && Date.now() - (saved.at || 0) < this._PORTRAIT_LINK_MAX_AGE_MS) this._pgPortraitLink = saved;
+      else localStorage.removeItem(this._PORTRAIT_LINK_KEY);
+    } catch (_) {}
+    document.getElementById("playground-edit-portrait-btn")?.addEventListener("click", () => this.sendPortraitToPlayground());
+    document.getElementById("save-to-card-playground-btn")?.addEventListener("click", () => this.savePlaygroundImageToCard());
+    document.getElementById("playground-portrait-unlink-btn")?.addEventListener("click", () => this._setPlaygroundPortraitLink(null));
+    this._syncPlaygroundPortraitLink();
+  },
+
+  _setPlaygroundPortraitLink(link) {
+    this._pgPortraitLink = link;
+    try {
+      if (link) localStorage.setItem(this._PORTRAIT_LINK_KEY, JSON.stringify(link));
+      else localStorage.removeItem(this._PORTRAIT_LINK_KEY);
+    } catch (_) {}
+    this._syncPlaygroundPortraitLink();
+  },
+
+  _syncPlaygroundPortraitLink() {
+    const bar = document.getElementById("playground-portrait-link");
+    if (!bar) return;
+    const link = this._pgPortraitLink;
+    bar.style.display = link && this.playgroundImageUrl ? "flex" : "none";
+    if (!link) return;
+    document.getElementById("playground-portrait-link-text").textContent = `🎭 For ${link.name}'s portrait`;
+    const btn = document.getElementById("save-to-card-playground-btn");
+    // The line beside it names the card in full; a long name would push ✕ onto a line of its own.
+    if (btn && !this._pgSavingToCard) btn.textContent = link.name.length > 16 ? "✓ Save to card" : `✓ Save to ${link.name}`;
+  },
+
+  async sendPortraitToPlayground() {
+    const url = this.currentImageUrl;
+    const character = this.currentCharacter;
+    if (!url || !character) return;
+    if (this.playgroundImageUrl && !confirm("Replace the current Playground image? Versions you have not saved will be lost.")) {
+      return;
+    }
+
+    let dataUrl;
+    try {
+      dataUrl = await this._urlToDataUrl(url);
+    } catch (error) {
+      console.error("Portrait → Playground failed:", error);
+      this.showNotification(`Could not load the portrait: ${error.message}`, "error", 6000);
+      return;
+    }
+
+    const name = character.name || "this character";
+    this._setPlaygroundPortraitLink({
+      name,
+      cardId: this.currentCardId || null,
+      storedId: this._lastStoredId || null,
+      at: Date.now(),
+    });
+
+    this.playgroundImageUrl = dataUrl;
+    this.playgroundHistory = [];
+    this._addPlaygroundHistoryEntry(dataUrl, `${name}'s portrait`);
+    this.updatePlaygroundImagePreview(dataUrl);
+    if (typeof this.updateCropButtonVisibility === "function") this.updateCropButtonVisibility();
+
+    document.getElementById("tab-playground")?.click();
+    this._setPlaygroundToolTab("edit");
+    this.showNotification(`${name}'s portrait is in the Playground. Tap ✓ Save to ${name} when you're happy with it.`, "info", 6000);
+  },
+
+  // Is the linked card the one open in Character Gen? By id, not name: a
+  // name can be retyped, and two cards can share one.
+  _portraitLinkIsOpen(link) {
+    if (!this.currentCharacter) return false;
+    return (!!link.cardId && this.currentCardId === link.cardId)
+      || (!!link.storedId && this._lastStoredId === link.storedId);
+  },
+
+  async savePlaygroundImageToCard() {
+    const link = this._pgPortraitLink;
+    const url = this.playgroundImageUrl;
+    if (!link || !url || this._pgSavingToCard) return;
+
+    const btn = document.getElementById("save-to-card-playground-btn");
+    this._pgSavingToCard = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ Saving…";
+    }
+    try {
+      if (!this._portraitLinkIsOpen(link)) {
+        // Newest stored copy first: it has the portrait history as it now stands.
+        const id = link.storedId || link.cardId;
+        if (!id) throw new Error(`open ${link.name} in Character Gen first`);
+        if (this.currentCharacter && !confirm(
+          `Character Gen has ${this.currentCharacter.name || "another character"} open. Open ${link.name} there instead and give it this picture? Anything unsaved there will be lost.`)) {
+          return;
+        }
+        if (!(await this.loadCardIntoEditor(id, { quiet: true }))) {
+          throw new Error(`${link.name} couldn't be found any more`);
+        }
+      }
+
+      const dataUrl = await this._urlToDataUrl(url);
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], "portrait.png", { type: blob.type || "image/png" });
+      await this.applyImageFileToCharacter(file);
+
+      // Each save stores a new History copy; follow it, so the next save finds the card open.
+      this._setPlaygroundPortraitLink({
+        ...link,
+        cardId: this.currentCardId || link.cardId,
+        storedId: this._lastStoredId || link.storedId,
+        at: Date.now(),
+      });
+      document.getElementById("tab-cardgen")?.click();
+      this.showNotification(`✓ ${link.name} has the new portrait. The old one is in 🕰️ History.`, "success", 6000);
+    } catch (error) {
+      console.error("Playground → card portrait failed:", error);
+      this.showNotification(`Could not save it to ${link.name}: ${error.message}`, "error", 6000);
+    } finally {
+      this._pgSavingToCard = false;
+      if (btn) btn.disabled = false;
+      this._syncPlaygroundPortraitLink();
+    }
+  },
+
 });

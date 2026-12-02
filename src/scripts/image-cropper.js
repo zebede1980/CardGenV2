@@ -25,6 +25,8 @@ Object.assign(CharacterGeneratorApp.prototype, {
         btn.style.display = "none";
       }
     }
+    const playgroundBtn = document.getElementById("playground-edit-portrait-btn");
+    if (playgroundBtn) playgroundBtn.style.display = this.currentImageUrl ? "inline-flex" : "none";
     // Reference-image crop button (Character Generation screen, pre-card)
     const refBtn = document.getElementById("crop-reference-image-btn");
     if (refBtn) {

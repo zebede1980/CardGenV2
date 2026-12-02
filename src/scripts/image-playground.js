@@ -83,8 +83,8 @@ Object.assign(CharacterGeneratorApp.prototype, {
     tabPlayground.addEventListener("click", () => {
       otherViews.forEach(v => { v.style.display = "none"; });
       otherTabs.forEach(b => { b.className = "btn-outline"; });
-      const resultSection = document.querySelector(".result-section");
-      if (resultSection) resultSection.style.display = "none";
+      // Not hiding Character Gen's .result-section as well: it is inside
+      // #view-cardgen, and hiding it here left the open card hidden on the way back.
 
       viewPlayground.style.display = "block";
       tabPlayground.className = "btn-primary";
@@ -191,6 +191,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
 
     document.getElementById("describe-playground-image-btn")?.addEventListener("click", () => this.togglePlaygroundDescription());
     document.getElementById("newchar-playground-image-btn")?.addEventListener("click", () => this.sendPlaygroundWorkingImageToNewCharacter());
+    this._initPlaygroundPortraitLink?.();
     document.getElementById("playground-describe-use-btn")?.addEventListener("click", () => {
       const text = document.getElementById("playground-describe-text")?.value?.trim();
       const promptEl = document.getElementById("playground-generate-prompt");
@@ -798,6 +799,8 @@ Object.assign(CharacterGeneratorApp.prototype, {
       // 1024px default, since this is the image being edited.
       const dataUrl = await this.prepareReferenceImageForVision(file, PLAYGROUND_IMAGE_ENCODING);
 
+      // A picture from the device is not the card's portrait any more.
+      this._setPlaygroundPortraitLink?.(null);
       this.playgroundImageUrl = dataUrl;
       this.updatePlaygroundImagePreview(dataUrl);
       if (typeof this.updateCropButtonVisibility === "function") this.updateCropButtonVisibility();
@@ -827,6 +830,8 @@ Object.assign(CharacterGeneratorApp.prototype, {
 
     // A description of an earlier version would read as one of this picture.
     // Left up while one is being written: it lands for the picture it was asked for.
+    this._syncPlaygroundPortraitLink?.();
+
     const describeBox = document.getElementById("playground-describe-box");
     if (describeBox && !this._pgDescribing && dataUrl !== this._pgDescribedUrl) describeBox.style.display = "none";
     this._syncPlaygroundDescribeButton();
