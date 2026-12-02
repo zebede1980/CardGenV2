@@ -2073,13 +2073,17 @@ Object.assign(CharacterGeneratorApp.prototype, {
     const previewImg   = document.getElementById("paste-modal-preview-img");
     const fileInfo     = document.getElementById("paste-modal-file-info");
     const dropzone     = document.getElementById("paste-modal-dropzone");
+    const clipboardBtn = document.getElementById("paste-modal-clipboard-btn");
 
     if (!modal || !pasteBtn) return;
 
     let pendingFile = null;
+    const canReadClipboard = !!(navigator.clipboard && typeof navigator.clipboard.read === "function");
+    if (clipboardBtn) clipboardBtn.style.display = canReadClipboard ? "" : "none";
 
     const openModal = () => {
       pendingFile = null;
+      this._resetPasteZones();
       if (previewWrap) previewWrap.style.display = "none";
       if (dropzone) dropzone.style.display = "";
       if (submitBtn) submitBtn.disabled = true;
@@ -2107,6 +2111,37 @@ Object.assign(CharacterGeneratorApp.prototype, {
       if (submitBtn)   submitBtn.disabled = false;
     };
 
+    // clipboard.read() must be called straight from the tap (no await before
+    // it) or Safari refuses it as not user-initiated.
+    if (clipboardBtn) {
+      clipboardBtn.addEventListener("click", async () => {
+        let items;
+        try {
+          items = await navigator.clipboard.read();
+        } catch (error) {
+          // NotAllowedError: the user dismissed iOS's Paste bubble or refused permission.
+          if (error?.name !== "NotAllowedError") console.warn("Clipboard read failed:", error);
+          this.showNotification(error?.name === "NotAllowedError"
+            ? "Paste wasn't allowed. Tap 📋 again and choose Paste, or press and hold the box below."
+            : "Couldn't read the clipboard. Press and hold the box below, then Paste.", "warning", 6000);
+          return;
+        }
+        for (const item of items || []) {
+          const type = (item.types || []).find((t) => t.startsWith("image/"));
+          if (!type) continue;
+          try {
+            const blob = await item.getType(type);
+            showPreview(new File([blob], `clipboard.${type.split("/")[1] || "png"}`, { type }));
+          } catch (error) {
+            console.warn("Clipboard image read failed:", error);
+            this.showNotification("Couldn't read that picture. Press and hold the box below, then Paste.", "warning", 6000);
+          }
+          return;
+        }
+        this.showNotification("There's no picture on the clipboard. Copy one first (press and hold it, then Copy).", "warning", 6000);
+      });
+    }
+
     pasteBtn.addEventListener("click", openModal);
     if (closeBtn)  closeBtn.addEventListener("click", closeModal);
     if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
@@ -2127,11 +2162,14 @@ Object.assign(CharacterGeneratorApp.prototype, {
     // div, so the paste can land on document/body. Capture + preventDefault
     // + stopImmediatePropagation guarantees this fires first and nothing
     // else (e.g. handleReferenceImagePaste) also receives it while open.
+    // The long-press box (#paste-modal-zone) is a paste zone too; this
+    // listener stops the event before the zone's own reset could run, so it
+    // snaps the box back itself.
     document.addEventListener("paste", (e) => {
       if (modal.style.display !== "flex") return;
-      if (!e.clipboardData?.files?.length) return;
-      const file = e.clipboardData.files[0];
-      if (!file.type.startsWith("image/")) return;
+      setTimeout(() => this._resetPasteZones(), 0);
+      const file = this._extractPastedImageFile(e);
+      if (!file) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       showPreview(file);

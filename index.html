@@ -3097,7 +3097,7 @@
         <script src="src/scripts/main.js?v=20261126-persona"></script>
         <script src="src/scripts/app-ui.js?v=20261102-scroll"></script>
         <script src="src/scripts/character-display.js?v=20261126-persona"></script>
-        <script src="src/scripts/image-handler.js?v=20261120-reopen"></script>
+        <script src="src/scripts/image-handler.js?v=20261202-paste"></script>
         <script src="src/scripts/image-cropper.js?v=20260922-imagefixes"></script>
         <script src="src/scripts/image-playground.js?v=20261202-newchar"></script>
         <script src="src/scripts/prompt-builder.js?v=20261125-lib"></script>
@@ -4459,11 +4459,27 @@
                 <h2 style="margin:0; font-size:1.1rem; font-weight:600; color:var(--text-main, #cdd6f4);">📋 Paste Character Portrait</h2>
                 <button id="paste-modal-close-btn" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--text-secondary, #a6adc8); line-height:1;">×</button>
             </div>
-            <p style="margin:0; font-size:0.85rem; color:var(--text-secondary, #a6adc8);">Copy an image to your clipboard, then press <strong>Ctrl+V</strong> (or <strong>Cmd+V</strong> on Mac) anywhere in this box.</p>
-            <div id="paste-modal-dropzone" style="border:2px dashed var(--accent, #6366f1); border-radius:0.5rem; padding:2.5rem 1rem; text-align:center; cursor:default; background:rgba(99,102,241,0.05); transition:background 0.2s;">
-                <div style="font-size:2.5rem; margin-bottom:0.5rem;">📋</div>
-                <div id="paste-modal-hint" style="font-size:1rem; font-weight:600; color:var(--text-main, #cdd6f4);">Press Ctrl+V to paste your image here</div>
-                <div style="font-size:0.8rem; color:var(--text-secondary, #a6adc8); margin-top:0.25rem;">PNG, JPG, WebP supported</div>
+            <p style="margin:0; font-size:0.85rem; color:var(--text-secondary, #a6adc8);">Copy a picture first (on a phone: press and hold it, then Copy). On a computer you can also press <strong>Ctrl+V</strong> (<strong>Cmd+V</strong> on a Mac).</p>
+            <div id="paste-modal-dropzone" style="display:flex; flex-direction:column; gap:0.6rem;">
+                <!-- One tap reads the clipboard (navigator.clipboard.read); iOS then
+                     shows its own small "Paste" bubble to allow it. Hidden where the
+                     browser can't read pictures from the clipboard. -->
+                <button type="button" id="paste-modal-clipboard-btn" class="btn-primary" style="display:none; width:100%; padding:0.9rem 1rem; font-size:1rem;">📋 Paste from clipboard</button>
+                <!-- Fallback, as #reference-paste-zone: a real input so a long-press
+                     offers Paste. Its paste is caught by the modal's own listener. -->
+                <input
+                    type="text"
+                    id="paste-modal-zone"
+                    inputmode="none"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    data-paste-zone-placeholder="Or hold here to paste"
+                    value="Or hold here to paste"
+                    title="Tap and paste a copied image"
+                    style="width:100%; box-sizing:border-box; padding:1.25rem 0.4rem; border:2px dashed var(--accent, #6366f1); border-radius:0.5rem; text-align:center; color:var(--text-secondary, #a6adc8); font-family:inherit; font-size:16px; text-overflow:ellipsis; background:rgba(99,102,241,0.05); outline:none; cursor:text;"
+                />
             </div>
             <div id="paste-modal-preview-wrap" style="display:none; flex-direction:column; align-items:center; gap:0.75rem;">
                 <img id="paste-modal-preview-img" style="max-height:200px; max-width:100%; border-radius:0.5rem; border:1px solid var(--border, #313244); object-fit:contain;" alt="Preview" />

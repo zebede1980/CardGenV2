@@ -1,11 +1,31 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-02 (🎭 New character from the Playground working image, not deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-02 (📋 portrait paste works on a phone, not deployed; 🎭 New character from the Playground working image, not deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 📋 Paste a portrait on a phone (2026-12-02) — committed, not deployed
+
+Character Gen's 📋 Paste opened a box that only said "press Ctrl+V". The modal (`initPasteImageModal` in
+`image-handler.js`) now has:
+- **📋 Paste from clipboard**: one tap calls `navigator.clipboard.read()`; iOS then shows its own small "Paste"
+  bubble to allow it (a second tap). The first image type on the clipboard becomes the preview. Says so if the
+  clipboard has no picture, or if the bubble was dismissed (`NotAllowedError`). Hidden where the browser has no
+  `clipboard.read`.
+- **"Or hold here to paste"**: a real input (`#paste-modal-zone`, a `data-paste-zone-placeholder` zone like the
+  reference image's), so a long-press offers Paste. 16 px, so iOS doesn't zoom.
+- Desktop Ctrl+V anywhere in the modal works as before; the modal's capture listener now uses
+  `_extractPastedImageFile` (files, then items) and resets the paste zones after any paste.
+- The other paste fields are untouched: reference image zone, custom style field, gallery instruction boxes,
+  Playground drop zone and Combine's second picture.
+- **Tested:** `paste.test.js` (new, 34: WebKit 390 / 320 dark with `clipboard.read` stubbed — image, text only,
+  refused, no API; the box; Ctrl+V; Set Portrait; all five other paste fields with the modal closed).
+  **Not tested:** the real iOS Paste bubble and real `clipboard.read()` (only a real iPhone can say), a picture
+  copied from Photos vs. from Safari.
+- **Deploy:** frontend only.
 
 ## 🎭 New character from the Playground's working image (2026-12-02) — committed, not deployed
 
