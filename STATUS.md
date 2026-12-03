@@ -1,11 +1,43 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-02 (🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-03 (🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, committed, not deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🔒 Lock can't be scrolled past; Story Writer's bottom bar fixed (2026-12-03) — committed, not deployed
+
+Two bugs Joe hit on the iPhone in Story Writer's reader.
+- **The PIN screen could be scrolled past.** Coming back after a long time, the lock sat at the top of the open
+  story and the whole story could be scrolled and read under it. **Not reproduced headlessly:** in WebKit the
+  lock is fixed over the screen as it should be in every state tried (plain, a leftover `overflow: hidden`
+  on body, `html.saw-open` stuck). The cause on the phone is unknown (likely iOS drawing the fixed layer in the page after
+  a long freeze). So the fix doesn't depend on the lock being placed right: while locked, `html.al-locked`
+  (`app-lock.js` `show` / `open`) makes **everything else on the page `visibility: hidden`** (layout and
+  scroll position untouched, nothing paused) and stops the page scrolling (`overflow: hidden` on `<html>`,
+  plus `touchmove`/`wheel` refused outside the lock). Toasts are hidden under it too. Applies in every view.
+- **The reader's bottom bar rode up with the text.** Found: a modal that sets `document.body.style.overflow =
+  "hidden"` and doesn't clear it (gallery, lightbox and ~15 others do this) makes `<body>` its own scroll
+  container, because main.js's `html { overflow-x: clip }` stops body's overflow passing to the viewport.
+  Every sticky bar then sticks to `<body>`, not the screen. Fixed twice over: the bar (`#sw-composer`) is now
+  `position: fixed`, lifted above the iOS keyboard by `--sw-kb-offset` from `visualViewport`
+  (`story-reader.js` `_followVisualViewport`, as Roleplay Chat's shell does); the story is padded by the bar's
+  height (`--sw-composer-h`); and while the reader is open `<body>` is forced back to `overflow-y: visible`
+  so the sticky top bar holds too. Whether that leftover overflow was what Joe hit isn't known.
+- **Found, not changed:** those `body.style.overflow = "hidden"` scroll locks never stop the page scrolling
+  (same propagation reason) and break sticky bars wherever one is left behind. Adventure's reader has the same
+  sticky bars.
+- **Tested:** `reader-lock.test.js` (new, 157: WebKit 390 light / 320 dark; the lock over a long story at the
+  top, middle and end, story invisible, wheel and finger refused, a lock drawn in the page shows nothing,
+  place kept on unlock, scrolling back after it, a part written while locked arrives once; Home, Character Gen, Roleplay Chat's shell;
+  the bar at top / middle / end, with leftover body overflow, keyboard up and panned, last passage clear of
+  it). On the old code 50 of them fail. story-setup 44, home-browse 145, lightbox 28, persona 56 (home-browse's
+  tagging-panel check failed once while another suite ran beside it, as before; clean alone).
+  **Not tested:** the real iPhone (the lock after a real long freeze, the real keyboard and its scroll
+  behaviour with a fixed bar, the Home Screen app).
+- **Deploy:** frontend only.
 
 ## 🎲 Generate 4: steer an idea before it's written (2026-12-02) — deployed 2026-12-02 (`b4d9933`, frontend only, `--no-deps`)
 
@@ -1081,7 +1113,7 @@ An open story is now a full-screen reader, iPhone first. New `src/scripts/story-
   details rename, contents jump, settings borrow/return, one generate request, auto panel
   docking, release when another view takes over), plus a 1280 px desktop look. **Not tried on
   the iPhone.** Try there first: the steer box with the keyboard open (the bottom bar is
-  `position: sticky`, not following `visualViewport` like the chat), the edit sheet with the
+  fixed and follows `visualViewport` since 2026-12-03), the edit sheet with the
   keyboard open, and a tapped passage's action row while scrolling.
 
 ## Home 📖 Story opens the New story sheet (2026-11-08) — deployed

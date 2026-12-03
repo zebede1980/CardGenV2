@@ -269,6 +269,19 @@
   // page on the frame it left with and takes a second or two to wake it, so a
   // cover put up on the way out is what you look at on the way back in.
 
+  // Nothing scrolls under the lock. html.al-locked's overflow: hidden covers
+  // wheels and keys; this covers touch on an iOS that ignores it. The lock
+  // itself may scroll when its keypad doesn't fit (a phone on its side).
+  // Attached only while locked: a non-passive touchmove listener makes Safari
+  // wait on the page before every scroll.
+  const SCROLL_EVENTS = ["touchmove", "wheel"];
+  const NOT_PASSIVE = { passive: false, capture: true };
+  function blockScroll(e) {
+    if (!Lock.el) return;
+    const own = Lock.el.contains(e.target) && Lock.el.scrollHeight > Lock.el.clientHeight + 1;
+    if (!own && e.cancelable) e.preventDefault();
+  }
+
   const Lock = {
     state: "open",
     el: null,
@@ -311,10 +324,15 @@
       this.el = el;
     },
 
+    // html.al-locked (main.css) hides everything else on the page and stops
+    // it scrolling, so the app can't be seen past the lock even if iOS draws
+    // the lock in the wrong place. It is only CSS: nothing underneath stops.
     show(mode) {
       this.build();
       this.el.dataset.mode = mode;
       this.el.hidden = false;
+      document.documentElement.classList.add("al-locked");
+      SCROLL_EVENTS.forEach((t) => document.addEventListener(t, blockScroll, NOT_PASSIVE));
     },
 
     lock({ check = true } = {}) {
@@ -396,6 +414,8 @@
       this.state = "open";
       this.hiddenAt = 0;
       if (this.el) this.el.hidden = true;
+      document.documentElement.classList.remove("al-locked");
+      SCROLL_EVENTS.forEach((t) => document.removeEventListener(t, blockScroll, NOT_PASSIVE));
       this.pad?.configure({ length: this.pad.length });
       this.waiters.splice(0).forEach((resolve) => resolve());
     },

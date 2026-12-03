@@ -4406,7 +4406,7 @@ html.saw-open, html.saw-open body { overflow: hidden; }
 
    While a story is open, #sw-workspace-view has .sw-reader-open and the page
    becomes a reader: slim sticky top bar (back, title, Aa, ⋯), the story in one
-   comfortable column, and a sticky bottom bar (narration player, the
+   comfortable column, and a fixed bottom bar (narration player, the
    auto-writer's panel while it writes, the steer box + Generate).
 
    It's keyed off the open workspace inside a *visible* Story Writer view, so
@@ -4423,6 +4423,14 @@ html.saw-open, html.saw-open body { overflow: hidden; }
 
 body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-open) :is(.header, #view-tabs, .footer) {
     display: none !important;
+}
+/* A modal's leftover `body.style.overflow = "hidden"` made <body> a scroll
+   container of its own (html's overflow-x: clip stops it passing to the
+   viewport), and every sticky bar then stuck to <body> instead of the screen.
+   It never stopped the page scrolling, so nothing is lost by undoing it here. */
+body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-open) {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
 }
 body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-open) .container {
     width: 100%;
@@ -4597,7 +4605,8 @@ body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-ope
     width: 100%;
     max-width: var(--sw-column);
     margin: 0 auto;
-    padding: 1.1rem var(--sw-gutter) 1.25rem;
+    /* The bottom bar is fixed over the page: room for it under the last passage. */
+    padding: 1.1rem var(--sw-gutter) calc(var(--sw-composer-h, 4.5rem) + 1.25rem);
 }
 #sw-story-area .sw-empty {
     margin: 3rem 0;
@@ -4687,7 +4696,7 @@ body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-ope
 #sw-story-area .sw-segment-card.sw-actions-open:not(.is-latest) .sw-segment-actions {
     position: -webkit-sticky;
     position: sticky;
-    bottom: calc(var(--sw-composer-h, 4.5rem) + 0.5rem);
+    bottom: calc(var(--sw-composer-h, 4.5rem) + var(--sw-kb-offset, 0px) + 0.5rem);
     z-index: 5;
 }
 #sw-story-area .sw-segment-actions .btn-small {
@@ -4724,10 +4733,15 @@ body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-ope
 .saw-panel.saw-docked .pb-hint:empty { display: none; }
 
 /* ── Bottom bar ── */
+/* Fixed, not sticky: sticky follows the nearest scroll container, which isn't
+   always the screen (see the body rule above); on the iPhone the sticky bar
+   rode up the page with the text. --sw-kb-offset (story-reader.js) lifts it
+   above the iOS keyboard, which fixed bars otherwise sit behind. */
 #sw-workspace-view .sw-composer {
-    position: -webkit-sticky;
-    position: sticky;
-    bottom: 0;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--sw-kb-offset, 0px);
     z-index: 30;
     display: flex;
     flex-direction: column;
@@ -4736,6 +4750,7 @@ body:has(#view-storywriter:not([style*="none"]) #sw-workspace-view.sw-reader-ope
     background: var(--bg-page);
     border-top: 1px solid var(--border);
 }
+#sw-workspace-view.sw-kb-open .sw-composer { padding-bottom: 0.55rem; }
 #sw-workspace-view .sw-composer > * {
     width: 100%;
     max-width: calc(var(--sw-column) - 1.5rem);
@@ -6194,6 +6209,21 @@ html.pwa .gallery-toolbar { padding-top: calc(0.75rem + env(safe-area-inset-top,
     -webkit-tap-highlight-color: transparent;
 }
 #app-lock[hidden] { display: none; }
+/* While locked, the page under the lock is invisible and doesn't scroll, so
+   nothing shows even if the lock is drawn in the wrong place (Joe saw it sit
+   at the top of a Story Writer story he could scroll through, 2026-12-03).
+   visibility, not display: the layout and scroll position stay as they were,
+   and nothing underneath is paused. The descendant rule beats any element
+   that sets visibility: visible itself. */
+html.al-locked {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+html.al-locked body > :not(#app-lock),
+html.al-locked body > :not(#app-lock) *,
+html.al-locked body::before {
+    visibility: hidden !important;
+}
 #app-lock .al-box { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; width: 100%; max-width: 20rem; margin: auto; text-align: center; }
 #app-lock .al-icon { font-size: 2rem; line-height: 1; }
 #app-lock .al-title { margin: 0; font-size: 1.15rem; font-weight: 600; }

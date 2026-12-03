@@ -54,6 +54,7 @@
             this._bindTopBar();
             this._bindSheet(this.sheets.details);
             this._trackComposerHeight();
+            this._followVisualViewport();
         }
 
         // ── Reading options ──────────────────────────────────────────────────
@@ -172,6 +173,24 @@
             new ResizeObserver(() => {
                 this.workspace.style.setProperty('--sw-composer-h', `${Math.round(composer.offsetHeight)}px`);
             }).observe(composer);
+        }
+
+        // The bottom bar is position: fixed, which iOS pins to the layout
+        // viewport: with the keyboard up that bottom edge is behind the
+        // keyboard. --sw-kb-offset lifts the bar to the bottom of what is
+        // actually on screen (0 when there is no keyboard).
+        _followVisualViewport() {
+            const vv = window.visualViewport;
+            if (!vv) return;
+            const sync = () => {
+                const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+                this.workspace.style.setProperty('--sw-kb-offset', `${gap}px`);
+                this.workspace.classList.toggle('sw-kb-open', window.innerHeight - vv.height > 120);
+            };
+            vv.addEventListener('resize', sync);
+            vv.addEventListener('scroll', sync);
+            window.addEventListener('orientationchange', sync);
+            sync();
         }
 
         // ── Sheets ───────────────────────────────────────────────────────────
