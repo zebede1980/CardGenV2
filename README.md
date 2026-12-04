@@ -112,19 +112,18 @@ Cards are designed as **concise AI-guidance** — clear behavioural direction an
 ### Image Handling
 
 **Generation**
-- AI drafts an image prompt from the character description (**Draft Prompt**), shown in an editable **Final Prompt Preview** (up to 10,000 characters) before you commit to **Generate Image**.
-- **Style Preset** (12 options: Realistic/Photography, Cinematic, Digital Art, Anime, 2.5D Realistic Anime, 3D Render, Fantasy Art, Sci-Fi, Comic Book, Oil Painting, Watercolor, or a Custom Style — including extracting a style from a reference image you upload).
-- **Mood/Vibe** preset (13 options — Bright & Cheerful, Dark & Gothic, Romantic & Soft, Mysterious & Eerie, Epic & Heroic, Neon Cyberpunk, and more).
-- **Aspect Ratio** selector (1:1, 9:16, 16:9, 3:4, 4:3).
-- **🖼️ Gen 4 (Prompts)** — four images from the active model using slight prompt variations.
+- **🖼️ Generate** writes a prompt from the card, the **🎨 Look** and the optional **🧭 Steer** line, then draws it. **✏️ Prompt** shows the prompt (up to 10,000 characters); **📝 Draft Prompt** writes one without drawing, so you can edit it first.
+- **🎨 Look** is the one style setting: AI decides, your saved looks, starter looks, looks from your own cards, or the classic style presets (Realistic/Photography, Cinematic, Anime, 2.5D Realistic Anime, Oil Painting…). **✨ Build** opens the Prompt Builder to fine-tune it (medium, framing, lighting, mood, palette…), match an image's style, or write **🔀 3 takes** and draw them all. The Look stays until you change it.
+- **Shape** selector (1:1, 3:4, 9:16, 4:3, 16:9).
+- **⚔️ Compare** draws the character with several image models side by side.
 - **Image Model** dropdown lists only models marked as text-to-image capable (see [Image model capabilities](#image-model-capabilities)).
 - Per-model tuning (Steps, CFG Scale, Prompt Length preference, "Is Flux Model") saved independently for each model you've added.
 - **Free image generation via Pollinations.ai** — no API key required.
-- **🔧 Local WebUI Forge** — generate locally against your own Forge/Automatic1111-compatible instance instead of a cloud API (browser connects directly, so it works even though the proxy itself can't reach a private/LAN Forge host).
+- **🔧 Local WebUI Forge** — Roleplay Chat's scene pictures can be drawn by your own Forge/Automatic1111-compatible instance instead of a cloud API.
 
 **Editing an existing image**
-- **✨ Edit Current Image** (collapsed by default) — send the current portrait plus a plain-language instruction (change outfit, change pose, convert anime → photoreal, etc.) to an **image-to-image** model, aiming to keep the character's likeness while changing what you ask for.
-  - Model is chosen in Settings → Image API → **Image Edit Model**, a dropdown of your ✨ Edit-capable models (defaults to `flux-2-pro-image-to-image`; try `flux-2-max-image-to-image` or `flux-kontext` too — nano-gpt-style aggregators expose more of these than show up in a plain model list).
+- **🎨 Playground** — opens the portrait in the Image Playground (✨ Edit, 🖌️ Paint an area, ⤢ Extend, 🔄 New shot) and saves the result back to the card.
+  - The edit model is chosen in Settings → Image API → **Image Edit Model**, a dropdown of your ✨ Edit-capable models (defaults to `flux-2-pro-image-to-image`; try `flux-2-max-image-to-image` or `flux-kontext` too — nano-gpt-style aggregators expose more of these than show up in a plain model list).
   - **`local/qwen-image-2.1`** runs edits (and text-to-image) free on your own GPU via ComfyUI, when the server has `COMFYUI_URL` / `COMFYUI_API_KEY` set — see `.env.example`. **`local/z-image-turbo`** and **`local/krea-2-turbo`** run text-to-image only, in 8 steps. **`local/illustrious-xl`** (SDXL anime, tag prompts) is text-to-image only too. They appear in the model list after Settings → Image API → **Fetch models**, pre-marked with what each can do. To add another local model, add a workflow to `LOCAL_COMFY_MODELS` in `proxy/server.js`.
   - Some cloud edit models silently return a solid-black image instead of an error when their safety filter rejects the source — the app detects this and surfaces a real error message instead of showing you a blank picture.
 - **✂️ Crop** — crop, rotate, and flip, with aspect-ratio presets (Free, 1:1, 3:4, 9:16, 4:3).
@@ -428,11 +427,10 @@ All settings are saved server-side to `proxy/data/config.json` via `POST /api/co
 | Image API Base URL | OpenAI-compatible images endpoint root. Leave blank to use the free Pollinations.ai tier |
 | Image API Key | Optional; required if your image provider needs authentication |
 | Image Models | The models available to the app — **Fetch from API** or add manually. Each row has **🪄 Generate / ✨ Edit / 🔀 Combine / ⬆️ Enhance** checkboxes that decide which dropdowns it appears in (see [Image model capabilities](#image-model-capabilities)) |
-| Image Edit Model | Dropdown of ✨ Edit-capable models, used by **✨ Edit Current Image** and Character Gallery Generate. Defaults to `flux-2-pro-image-to-image` if left blank; also try `flux-2-max-image-to-image` or `flux-kontext` |
+| Image Edit Model | Dropdown of ✨ Edit-capable models, used by Character Gallery Generate and the reference image's Edit. Defaults to `flux-2-pro-image-to-image` if left blank; also try `flux-2-max-image-to-image` or `flux-kontext` |
 | Image Size | e.g. `1024x1024`, `768x1024` — used as a fallback when Aspect Ratio isn't set |
-| Image Style / Mood | Optional preset hints forwarded to the image prompt (see [Image Handling](#image-handling)) |
 | Enable Image Generation | Toggle to show/hide all image controls |
-| Local WebUI Forge — Enable / URL | Toggle + host URL (e.g. `http://127.0.0.1:7860`) for local text-to-image generation. The browser connects to this directly, not the proxy — so a private/LAN Forge instance works even though the Docker proxy container couldn't reach it itself |
+| Local WebUI Forge — Enable / URL | Toggle + host URL (e.g. `http://127.0.0.1:7860`) for Roleplay Chat's scene pictures, called by the Story Writer backend |
 
 #### TTS Narration (Story Writer)
 
@@ -514,7 +512,7 @@ Use the **⏺ Classic Mode / 🔍 Web Search Mode / 💡 Inspire Me** radio butt
 11. Open the **Lorebook Manager** to add world-building entries, or let the AI suggest and generate them.
 12. Open **Alternate Greetings** to add alternative opening scenes.
 13. Generate **Example Messages** — they are embedded in the exported card automatically.
-14. Open the **Image** panel to draft a prompt, pick a Style/Mood/Aspect Ratio, and generate a portrait — or crop or image-edit an existing one.
+14. Open the **Image** panel to pick a Look and Shape and generate a portrait — or crop it, or edit it in the Playground.
 15. Once the card is saved, add extra images to its **Character Gallery** (generated from the portrait, uploaded, or pasted).
 16. Optionally click **Snapshot to History** to save the current state as a named checkpoint.
 17. Click **Download Character Card (PNG)** to export, or use **Download as JSON** if you don't need an image.
@@ -603,7 +601,7 @@ The **Reduce Bloat** and **Scan for Lorebook Content** tools help you bring impo
 
 ## API Compatibility Notes
 
-- The browser talks only to the local proxy (`/api/...`). Your API keys are never sent from the browser directly to external services (the one deliberate exception is Local WebUI Forge, which the browser calls directly since a private/LAN Forge host usually isn't reachable from inside the proxy's Docker container).
+- The browser talks only to the local proxy (`/api/...`). Your API keys are never sent from the browser directly to external services.
 - The proxy forwards requests to your configured upstream URL, handles auth, and streams responses back.
 - **Authentication:** the proxy tries `Authorization: Bearer <key>` first, then retries with `X-API-Key` on a 401.
 - **OpenRouter:** detected automatically via the URL; required `HTTP-Referer` and `X-Title` headers are added.
@@ -687,7 +685,7 @@ src/
     app-ui.js                    — UI helpers (notifications, streaming, state buttons)
     api.js                       — APIHandler base (request, streaming, retry, abort, model fetch)
     api-character.js             — Character generation, revision, and field-regeneration prompts
-    api-image.js                 — Image generation, image-to-image editing, and Local Forge generation
+    api-image.js                 — Image generation, image-to-image editing and the image-prompt writer
     api-lorebook.js              — Lorebook/alt-greeting/consistency/card-scan API methods
     auth.js                      — Client-side authentication
     config.js                    — Config management (localStorage + server sync)

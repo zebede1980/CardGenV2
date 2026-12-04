@@ -1,11 +1,43 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-03 (🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-04 (🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🖼️ Character Gen's Image section tidied (2026-12-04)
+
+Joe: the section had grown field by field (Style Preset, Mood and the ✨ Build Look didn't update each other; an Edit
+box the Playground now does better), and everything, Generate included, sat in a closed "⚙️ Image Settings &
+Controls" drawer above the portrait. Now, top to bottom, nothing collapsed but the prompt:
+- **Portrait**, then **🖼️ Generate** (full width) with **⚔️ Compare** and **🎨 Playground** under it.
+- **🎨 Look**: one dropdown (✨ AI decides, ★ your looks, starter looks, from your cards, the old style presets) +
+  ✨ Build. The Builder's own dropdown is the same list (`promptBuilder.lookOptionsHtml`); a look changed in the
+  Builder shows as "Custom: …". `setCharacterLook` / `renderCharacterLookRow` in `image-handler.js`.
+- **🧭 Steer** (the old Prompt Guidance), **Model | Shape** side by side, **✏️ Prompt** (collapsed; 📝 Draft Prompt
+  inside it; the counter now counts to 10,000, it said /1000).
+- **📁 Upload · 📋 Paste · 🌐 Web · ✂️ Crop · 🕰️ History** (`#image-source-row`).
+- **Removed:** Style Preset, Mood, Custom style + 🖼️ Extract (the Builder's 🖼️ Match an image does it), ✨ Edit Current
+  Image (`handleEditImage`), 🖼️ Gen 4 (`handleGenerateFourPrompts`; the Builder's first screen now has **🔀 3 takes**
+  beside 🎲 Surprise and Build, and its takes screen draws them all), 🔧 Local Forge (`handleForgeImage` and the
+  browser's `generateForgeImage`; the Forge setting stays, it still drives Roleplay Chat's scene pictures through the
+  backend). The style presets list moved to `PromptLook.STYLE_PRESETS`.
+- **Joe's choices:** the Look stays until changed, new cards included (new characters used to reset the style to
+  Realistic; `resetStyle` is gone from the page, Inspire Me and the proxy's card runs). A tag model (Illustrious…)
+  drawing a prompt written to an **unedited** preset look still gets that preset's tags after it, minus ones it has
+  (`activeStylePreset` / `_appendMissingTags` in `api-image.js`); an edited look or a prose model gets nothing added.
+- **Migration, once, on load** (`_migrateLegacyImageStyle`): a saved Style Preset becomes that preset's look
+  (`preset:…`), + a Mood becomes a custom look with the mood picked, a custom style text becomes the look's extra;
+  then `api.image.style`, `mood` and `customStyleText` are cleared. With no Look, the writer is told "nothing chosen:
+  pick a medium…" (`_legacyStyleBlock` is gone). **Side effect:** Adventure and Story Writer scene pictures used to get
+  the Style Preset's opening and tags bolted on; now only a tag model with a preset look gets its tags.
+- **Tested:** `image-section.test.js` (new: migration of each case and kept on reload, layout at 390 / 320 dark with
+  and without a portrait, removed controls gone, order, rows, 16 px fields, the dropdown ↔ Builder, Draft sending the
+  Look and Steer, AI decides, the Look kept for a new card, the tag-model rule); paste, portrait-playground, runs,
+  runs-page, phase0, landing, playground, gen4-steer, persona re-run. **Not tested:** the iPhone; a real model.
+- **Deploy:** proxy (`api-image.js` and `prompt-look.js` are shared scripts) + frontend.
 
 ## 🔒 Lock can't be scrolled past; Story Writer's bottom bar fixed (2026-12-03) — deployed 2026-12-03 (`a81c974`, frontend only, `--no-deps`)
 
