@@ -1,13 +1,15 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-04 (🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-04 (🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
 
-## 🖼️ Character Gen's Image section tidied (2026-12-04)
+## 🖼️ Character Gen's Image section tidied (2026-12-04) — deployed 2026-12-04 (`094455e`, proxy + frontend, `--no-deps`)
+
+After deploying: both healthy, the site serves `?v=20261204-imgtidy`, and the proxy's prompt host loads inside the container with `activeStylePreset` and the 11 `STYLE_PRESETS`. Nothing signed-in tried on the live site; the migration runs on Joe's next load.
 
 Joe: the section had grown field by field (Style Preset, Mood and the ✨ Build Look didn't update each other; an Edit
 box the Playground now does better), and everything, Generate included, sat in a closed "⚙️ Image Settings &
