@@ -179,9 +179,9 @@ function register(app, deps) {
 
   /**
    * The new character's portrait, as the page's generateNewCharacterImage does
-   * it: the first model marked Generate, the style reset unless asked not to,
-   * and one retry on the hosted fallback when a local model fails (the PC is
-   * usually just off), reusing the prompt already written. Returns a data: URL.
+   * it: the first model marked Generate, the active Look as it is, and one
+   * retry on the hosted fallback when a local model fails (the PC is usually
+   * just off), reusing the prompt already written. Returns a data: URL.
    */
   async function drawPortrait(run, host) {
     const { spec, card } = run;
@@ -190,10 +190,6 @@ function register(app, deps) {
     const preferred = host.global.firstImageModelWithCapability("generate", config);
     if (!preferred) throw new Error("No image model is set up for generating");
     config.set("api.image.model", preferred);
-    if (spec.portrait.resetStyle) {
-      config.set("api.image.style", "realistic");
-      config.set("api.image.mood", "");
-    }
     const look = host.api.getActiveLook ? host.api.getActiveLook() : null;
     if (look) say(run, `🎨 Using Look: ${look.name || "Custom look"}\n`);
 
@@ -201,7 +197,7 @@ function register(app, deps) {
       ? `${card.description}\n\nReference image details:\n${spec.portrait.referenceDescription}`
       : card.description;
     const draw = (customPrompt) => host.api.generateImage(
-      description, card.name, customPrompt, null, card.cardType || spec.cardType, undefined, spec.portrait.guidance,
+      description, card.name, customPrompt, null, card.cardType || spec.cardType, spec.portrait.guidance,
     );
 
     host.api.lastGeneratedImagePrompt = null;
@@ -522,7 +518,6 @@ function register(app, deps) {
       // A reference image is the portrait already, so none is drawn then.
       portrait: {
         want: spec.portrait?.want === true && !referenceImage,
-        resetStyle: spec.portrait?.resetStyle !== false,
         referenceDescription: cleanText(spec.portrait?.referenceDescription, 20000),
         guidance: cleanText(spec.portrait?.guidance, 4000),
       },

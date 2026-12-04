@@ -280,22 +280,9 @@ class CharacterGeneratorApp {
     const imageHistoryBtn = document.getElementById("image-history-btn");
     if (imageHistoryBtn) imageHistoryBtn.addEventListener("click", () => this.showImageHistory());
 
-    const generateFourPromptsBtn = document.getElementById("generate-four-prompts-btn");
-    if (generateFourPromptsBtn) generateFourPromptsBtn.addEventListener("click", () => this.handleGenerateFourPrompts());
     const compareModelsBtn = document.getElementById("compare-models-btn");
     if (compareModelsBtn) compareModelsBtn.addEventListener("click", () => this.handleCompareModels());
 
-    // Local Forge button
-    const localForgeBtn = document.getElementById("local-forge-btn");
-    if (localForgeBtn) {
-      localForgeBtn.addEventListener("click", () => this.handleForgeImage());
-    }
-
-    // Edit Image (image-to-image) button
-    const editImageBtn = document.getElementById("edit-image-btn");
-    if (editImageBtn) {
-      editImageBtn.addEventListener("click", () => this.handleEditImage());
-    }
     const editReferenceImageBtn = document.getElementById("edit-reference-image-btn");
     if (editReferenceImageBtn) {
       editReferenceImageBtn.addEventListener("click", () => this.handleEditReferenceImage());
@@ -311,51 +298,13 @@ class CharacterGeneratorApp {
 
     document.getElementById("draft-prompt-btn").addEventListener("click", () => this.handleRegeneratePrompt());
     document.getElementById("character-look-edit-btn")?.addEventListener("click", () => this.openCharacterPromptBuilder());
-    document.getElementById("character-look-clear-btn")?.addEventListener("click", () => this.clearCharacterLook());
-    if (typeof this.renderCharacterLookRow === "function") this.renderCharacterLookRow();
-
-    const imageStyleSelect = document.getElementById("image-style");
-    if (imageStyleSelect) {
-      imageStyleSelect.addEventListener("change", (e) => {
-        const customStyleContainer = document.getElementById("custom-style-container");
-        if (customStyleContainer) customStyleContainer.style.display = e.target.value === "custom" ? "block" : "none";
-        this.saveAPISettings();
-      });
-    }
-
-    const imageMoodSelect = document.getElementById("image-mood");
-    if (imageMoodSelect) {
-      imageMoodSelect.addEventListener("change", () => this.saveAPISettings());
-    }
+    document.getElementById("character-look-select")?.addEventListener("change", (e) => this.setCharacterLook(e.target.value));
+    this._migrateLegacyImageStyle();
+    this.renderCharacterLookRow();
 
     const imageAspectRatioSelect = document.getElementById("image-aspect-ratio");
     if (imageAspectRatioSelect) {
       imageAspectRatioSelect.addEventListener("change", () => this.saveAPISettings());
-    }
-
-    const customImageStyleInput = document.getElementById("custom-image-style-input");
-    if (customImageStyleInput) {
-        customImageStyleInput.addEventListener("input", () => this.saveAPISettings());
-        customImageStyleInput.addEventListener("paste", async (e) => {
-            if (!e.clipboardData || !e.clipboardData.files.length) return;
-            const file = e.clipboardData.files[0];
-            if (!file.type.startsWith("image/")) return;
-            e.preventDefault();
-            e.stopPropagation();
-            await window.app.handleStyleImageFile(file);
-        });
-    }
-
-    const extractStyleBtn = document.getElementById("extract-style-btn");
-    const styleImageUpload = document.getElementById("style-image-upload");
-    if (extractStyleBtn && styleImageUpload) {
-        extractStyleBtn.addEventListener("click", () => styleImageUpload.click());
-        styleImageUpload.addEventListener("change", async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            await window.app.handleStyleImageFile(file);
-            e.target.value = "";
-        });
     }
 
     // Character field reset buttons
@@ -607,7 +556,7 @@ class CharacterGeneratorApp {
     apiStatus.addEventListener("click", () => this.handleAPIConfig());
     apiStatus.style.cursor = "pointer";
 
-    document.querySelectorAll("#text-api-base, #text-api-key, #text-model, #vision-model, #image-api-base, #image-api-key, #image-size, #image-edit-model, #image-local-fallback-model, #image-style, #creator-name, #image-steps, #image-cfg-scale, #image-prompt-length-pref, #image-is-flux, #image-cost-note")
+    document.querySelectorAll("#text-api-base, #text-api-key, #text-model, #vision-model, #image-api-base, #image-api-key, #image-size, #image-edit-model, #image-local-fallback-model, #creator-name, #image-steps, #image-cfg-scale, #image-prompt-length-pref, #image-is-flux, #image-cost-note")
       .forEach((input) => input.addEventListener("change", () => {
           this.saveAPISettings();
           const status = document.getElementById("model-settings-status");
@@ -1536,8 +1485,8 @@ window.updatePromptCharCount = function () {
   const counter = document.getElementById("prompt-char-count");
   if (textarea && counter) {
     const length = textarea.value.length;
-    counter.textContent = `${length}/1000`;
-    counter.style.color = length >= 950 ? "#f59e0b" : "#9ca3af";
+    counter.textContent = `${length}/${textarea.maxLength}`;
+    counter.style.color = length >= textarea.maxLength * 0.95 ? "#f59e0b" : "#9ca3af";
   }
 };
 

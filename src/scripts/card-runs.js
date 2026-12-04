@@ -25,7 +25,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
    * finishing fields. A card run on the proxy does it when the setting is on;
    * otherwise this page's own requests do. Sets this.currentCharacter.
    */
-  async writeNewCard({ mode = "classic", concept = "", brief = "", characterName = "", pov, cardType, searchQuery = "", searchScenario = "", resetStyle = true, autoCast = false, stopMark }) {
+  async writeNewCard({ mode = "classic", concept = "", brief = "", characterName = "", pov, cardType, searchQuery = "", searchScenario = "", autoCast = false, stopMark }) {
     this._serverPortrait = null;
     this._serverCastDone = false;
     if (this.serverRunsEnabled()) {
@@ -37,7 +37,6 @@ Object.assign(CharacterGeneratorApp.prototype, {
         cast: { want: !!autoCast },
         portrait: {
           want: canDraw && !this.referenceImageDataUrl,
-          resetStyle,
           referenceDescription: document.getElementById("reference-image-description")?.value?.trim() || "",
           guidance: document.getElementById("prompt-guidance")?.value?.trim() || "",
         },

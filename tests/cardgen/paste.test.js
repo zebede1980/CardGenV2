@@ -154,13 +154,6 @@ const HELPERS = () => {
       })());
 
       await page.evaluate(() => {
-        window.__styleFiles = 0;
-        window.app.handleStyleImageFile = async () => { window.__styleFiles++; };
-      });
-      await page.evaluate(() => window.__paste("#custom-image-style-input", "image"));
-      check("Custom style field still takes a picture", (await page.evaluate(() => window.__styleFiles)) === 1);
-
-      await page.evaluate(() => {
         window.__galleryAdds = 0;
         window.app.currentCardId = "card-1";
         window.app._addCharacterGalleryImage = async () => { window.__galleryAdds++; };

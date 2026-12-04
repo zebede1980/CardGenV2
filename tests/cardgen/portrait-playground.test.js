@@ -95,8 +95,6 @@ const RED = "255,0,0", BLUE = "0,0,255", GREEN = "0,255,0", YELLOW = "255,255,0"
   await showCardGen(page);
   check("no portrait: 🎨 Playground is hidden", !(await visible(page, "#playground-edit-portrait-btn")));
   await page.evaluate((id) => window.app.loadCardIntoEditor(id, { quiet: true }), ids.testy);
-  // The portrait's button row is inside "⚙️ Image Settings & Controls", closed by default.
-  await page.evaluate(() => { document.getElementById("image-buttons-row").closest("details").open = true; });
   check("a card with a portrait: 🎨 Playground shows", await visible(page, "#playground-edit-portrait-btn"));
   check("an open card is still shown after a trip to the Playground and back", await page.evaluate(() => {
     document.getElementById("tab-playground").click();
@@ -196,7 +194,6 @@ const RED = "255,0,0", BLUE = "0,0,255", GREEN = "0,255,0", YELLOW = "255,255,0"
   await page.click("#playground-portrait-unlink-btn");
   check("✕ hides the bar and forgets the link", !(await visible(page, "#playground-portrait-link")) && (await storedLink(page)) === null);
   await showCardGen(page);
-  await page.evaluate(() => { document.getElementById("image-buttons-row").closest("details").open = true; });
   await page.click("#playground-edit-portrait-btn");
   await page.waitForSelector("#view-playground", { state: "visible" });
   check("sending again links again", await visible(page, "#playground-portrait-link"));

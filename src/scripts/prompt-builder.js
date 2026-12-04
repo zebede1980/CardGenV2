@@ -54,16 +54,25 @@
       return Array.isArray(list) ? list.filter(l => l && l.id) : [];
     }
     presetLooks() {
-      const select = document.getElementById("image-style");
-      const opts = select ? [...select.options] : [];
-      return opts
-        .filter(o => o.value && o.value !== "custom")
-        .map(o => ({
-          id: `preset:${o.value}`,
-          name: o.textContent.trim(),
-          picks: { medium: [o.textContent.trim()] },
-          extra: (window.apiHandler?.styleCues(o.value) || []).join(", "),
-        }));
+      return PL.STYLE_PRESETS.map(p => ({
+        id: `preset:${p.value}`,
+        name: p.name,
+        picks: { medium: [p.name] },
+        extra: (window.apiHandler?.styleCues(p.value) || []).join(", "),
+      }));
+    }
+
+    // The look dropdown's options, shared by the sheet and Character Gen's
+    // 🎨 Look row. `customLabel` names an edited, unsaved look ("custom").
+    lookOptionsHtml(selectedId, customLabel = "Custom look (not saved)") {
+      const saved = this.savedLooks();
+      const opt = (id, name) => `<option value="${esc(id)}" ${selectedId === id ? "selected" : ""}>${esc(name)}</option>`;
+      return `${opt("", "✨ AI decides")}
+          ${selectedId === "custom" ? opt("custom", customLabel) : ""}
+          ${saved.length ? `<optgroup label="Your looks">${saved.map(l => opt(`saved:${l.id}`, `★ ${l.name}`)).join("")}</optgroup>` : ""}
+          <optgroup label="Starter looks">${PL.STARTER_LOOKS.filter(l => !l.group).map(l => opt(l.id, l.name)).join("")}</optgroup>
+          <optgroup label="From your cards">${PL.STARTER_LOOKS.filter(l => l.group === "cards").map(l => opt(l.id, l.name)).join("")}</optgroup>
+          <optgroup label="Style presets">${this.presetLooks().map(l => opt(l.id, l.name)).join("")}</optgroup>`;
     }
     findLook(id) {
       if (!id) return null;
@@ -243,16 +252,7 @@
           <p class="pb-hint">Rough is fine. Everything you write is kept.</p>`;
       }
 
-      const saved = this.savedLooks();
-      const opt = (id, name) => `<option value="${esc(id)}" ${s.lookId === id ? "selected" : ""}>${esc(name)}</option>`;
-      const lookSelect = `<select id="pb-look" class="input pb-input">
-          ${opt("", "None — AI decides")}
-          ${s.lookId === "custom" ? opt("custom", "Custom look (not saved)") : ""}
-          ${saved.length ? `<optgroup label="Your looks">${saved.map(l => opt(`saved:${l.id}`, `★ ${l.name}`)).join("")}</optgroup>` : ""}
-          <optgroup label="Starter looks">${PL.STARTER_LOOKS.filter(l => !l.group).map(l => opt(l.id, l.name)).join("")}</optgroup>
-          <optgroup label="From your cards">${PL.STARTER_LOOKS.filter(l => l.group === "cards").map(l => opt(l.id, l.name)).join("")}</optgroup>
-          ${this.presetLooks().length ? `<optgroup label="Style presets">${this.presetLooks().map(l => opt(l.id, l.name)).join("")}</optgroup>` : ""}
-        </select>`;
+      const lookSelect = `<select id="pb-look" class="input pb-input">${this.lookOptionsHtml(s.lookId)}</select>`;
 
       const saveRow = s.savingLook
         ? `<div class="pb-row"><input type="text" id="pb-look-name" class="input pb-input" maxlength="40" placeholder="Name this look" value="${esc(s.look.name && s.lookId === "custom" ? "" : s.look.name || "")}" style="flex:1; min-width:0;">
@@ -309,9 +309,11 @@
         // Held back while an image's style is being read, or the build would
         // go ahead without the look it was waiting for.
         footer: s.matching
-          ? `<button type="button" class="btn-small pb-wide" disabled>🎲 Surprise me</button>
+          ? `<button type="button" class="btn-small pb-wide" disabled>🎲 Surprise</button>
+            <button type="button" class="btn-small pb-wide" disabled>🔀 3 takes</button>
             <button type="button" class="btn-primary pb-wide" disabled aria-busy="true">⏳ Reading image…</button>`
-          : `<button type="button" class="btn-small pb-wide" data-act="surprise" title="Bold choices for everything you left to the AI">🎲 Surprise me</button>
+          : `<button type="button" class="btn-small pb-wide" data-act="surprise" title="Bold choices for everything you left to the AI">🎲 Surprise</button>
+            <button type="button" class="btn-small pb-wide" data-act="variations" title="Write three takes on the prompt, each changing one thing you left open, then draw them all and pick one">🔀 3 takes</button>
             <button type="button" class="btn-primary pb-wide" data-act="build">✨ Build prompt</button>`,
       };
     }

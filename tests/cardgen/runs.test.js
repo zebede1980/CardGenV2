@@ -200,7 +200,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   // 13. The portrait, drawn by the run.
   await clearHistory();
   const withImages = (image = {}, app = {}) => ({ ...config, api: { ...config.api, image: stack.imageSettings(image) }, app: { ...config.app, enableImageGeneration: true, ...app } });
-  const wantPortrait = { want: true, resetStyle: true, referenceDescription: "", guidance: "" };
+  const wantPortrait = { want: true, referenceDescription: "", guidance: "" };
   let imageCalls = model.count("image"), promptCalls = model.count("image-prompt");
   r = await begin({ key: "k13a", spec: spec({ portrait: wantPortrait }), settings: withImages() });
   check("a run asked for a portrait has three steps", r.json.steps.map((s) => s.name).join(",") === "card,finishing,portrait" && r.json.portrait === "pending", JSON.stringify(r.json.steps));

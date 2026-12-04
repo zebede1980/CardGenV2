@@ -6,28 +6,68 @@ Object.assign(CharacterGeneratorApp.prototype, {
     return document.getElementById("prompt-guidance")?.value?.trim() || "";
   },
 
-  // ── 🎨 Look row (✨ Prompt Builder, Character Gen host) ──
-  // The active Look is stored as a JSON string (api.image.activeLook) plus the
-  // dropdown id it came from (api.image.activeLookId); see prompt-look.js.
+  // ── 🎨 Look (✨ Prompt Builder, Character Gen host) ──
+  // The one style setting for Character Gen's pictures. Stored as a JSON
+  // string (api.image.activeLook) plus the dropdown id it came from
+  // (api.image.activeLookId: "", "preset:…", "builtin:…", "saved:…" or
+  // "custom"); see prompt-look.js. It stays until changed, new cards included.
   renderCharacterLookRow() {
-    const nameEl = document.getElementById("character-look-name");
+    const select = document.getElementById("character-look-select");
     const sumEl = document.getElementById("character-look-summary");
-    const clearBtn = document.getElementById("character-look-clear-btn");
-    const editBtn = document.getElementById("character-look-edit-btn");
-    if (!nameEl || !window.PromptLook) return;
+    if (!select || !window.PromptLook || !window.promptBuilder) return;
     const look = window.apiHandler?.getActiveLook?.();
-    if (look) {
-      const n = window.PromptLook.countPicks(look);
-      nameEl.textContent = `🎨 Look: ${look.name || "Custom look"}`;
-      sumEl.textContent = `${window.PromptLook.summary(look)}${n ? ` · ${n} choice${n === 1 ? "" : "s"}` : ""} · replaces Style Preset & Mood`;
-      if (clearBtn) clearBtn.style.display = "";
-      if (editBtn) editBtn.textContent = "✨ Edit";
-    } else {
-      nameEl.textContent = "🎨 Look: none";
-      sumEl.textContent = "Using the Style Preset and Mood. ✨ Build steers the look in detail.";
-      if (clearBtn) clearBtn.style.display = "none";
-      if (editBtn) editBtn.textContent = "✨ Build";
+    const id = look ? this.config.get("api.image.activeLookId") || "custom" : "";
+    select.innerHTML = window.promptBuilder.lookOptionsHtml(id, look ? `Custom: ${look.name || "unsaved look"}` : "");
+    select.value = id;
+    if (sumEl) sumEl.textContent = look ? window.PromptLook.summary(look) : "The AI picks a style that suits the card";
+  },
+
+  setCharacterLook(id) {
+    const found = id ? window.promptBuilder?.findLook(id) : null;
+    const look = found ? window.PromptLook.normalise(found) : null;
+    this.config.set("api.image.activeLook", look ? JSON.stringify(look) : "");
+    this.config.set("api.image.activeLookId", look ? id : "");
+    this.renderCharacterLookRow();
+  },
+
+  // The Style Preset, Mood and custom style that came before Looks, made into
+  // the equivalent Look once, so nobody's pictures change when they go.
+  _migrateLegacyImageStyle() {
+    const style = this.config.get("api.image.style") || "";
+    const mood = this.config.get("api.image.mood") || "";
+    const custom = (this.config.get("api.image.customStyleText") || "").trim();
+    if (!style && !mood && !custom) return;
+
+    if (!window.apiHandler?.getActiveLook?.() && window.PromptLook && window.promptBuilder) {
+      const MOODS = {
+        "bright-cheerful": "Bright & cheerful", "dark-gothic": "Dark & gothic", "somber-melancholic": "Somber",
+        "romantic-soft": "Romantic & soft", "energetic-dynamic": "Energetic", "mysterious-eerie": "Mysterious",
+        "sexy-seductive": "Seductive", "epic-heroic": "Epic & heroic", "dreamy-ethereal": "Dreamy",
+        "gritty-cinematic": "Gritty", "cozy-warm": "Cosy & warm", "tense-action": "Tense",
+      };
+      let look = null;
+      let id = "custom";
+      if (style === "custom" && custom) {
+        look = { name: "Custom style", picks: {}, extra: custom };
+      } else if (style && style !== "custom") {
+        const preset = window.promptBuilder.findLook(`preset:${style}`);
+        if (preset) { look = window.PromptLook.normalise(preset); id = `preset:${style}`; }
+      }
+      if (mood) {
+        look = look || window.PromptLook.emptyLook();
+        if (MOODS[mood]) look.picks.mood = [MOODS[mood]];
+        else look.extra = [look.extra, `${mood.replace(/-/g, " ")} mood`].filter(Boolean).join(", ");
+        if (id !== "custom") { id = "custom"; look.name = `${look.name} · ${look.picks.mood?.[0] || mood}`; }
+        else if (!look.name) look.name = look.picks.mood?.[0] || "Custom look";
+      }
+      if (look && !window.PromptLook.isEmpty(look)) {
+        this.config.set("api.image.activeLook", JSON.stringify(look));
+        this.config.set("api.image.activeLookId", id);
+      }
     }
+    this.config.set("api.image.style", "");
+    this.config.set("api.image.mood", "");
+    this.config.set("api.image.customStyleText", "");
   },
 
   openCharacterPromptBuilder() {
@@ -82,9 +122,9 @@ Object.assign(CharacterGeneratorApp.prototype, {
   },
 
   // 🖼️ Generate all from the Prompt Builder's takes: one portrait per take,
-  // side by side in the same pick-one modal as Gen 4, with Keep current first.
+  // side by side in the same pick-one modal as Compare Models, with Keep current first.
   // Picking one makes it the card's image and puts its prompt in the Final
-  // Prompt; the others go to history, as with Gen 4.
+  // Prompt; the others go to history, as with Compare Models.
   async _generateCharacterTakes(takes) {
     if (!this.config.get("api.image.baseUrl") || !this.config.get("api.image.apiKey")) {
       this.showNotification("Please configure image API settings first", "warning");
@@ -154,13 +194,6 @@ Object.assign(CharacterGeneratorApp.prototype, {
     } else {
       this.showNotification(`${valid.length} takes drawn — tap the one you want`, "success");
     }
-  },
-
-  clearCharacterLook() {
-    this.config.set("api.image.activeLook", "");
-    this.config.set("api.image.activeLookId", "");
-    this.renderCharacterLookRow();
-    this.showNotification("Look cleared — back to the Style Preset and Mood", "info");
   },
 
   // Fetches any image URL (blob:, data:, or remote http(s)) and returns it as
@@ -244,7 +277,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
    * off), it tries once more with the hosted fallback from Settings. The retry
    * reuses the prompt already written, so the text model isn't asked twice.
    */
-  async generateNewCharacterImage({ resetStyle = true } = {}) {
+  async generateNewCharacterImage() {
     // A card run on the proxy drew (or tried to draw) the portrait already:
     // show its result rather than paying for a second one (card-runs.js).
     const served = this._serverPortrait;
@@ -259,21 +292,11 @@ Object.assign(CharacterGeneratorApp.prototype, {
     // in the list, which could be image-to-image and have no source to work from.
     const preferred = firstImageModelWithCapability("generate", this.config);
     this._setActiveImageModel(preferred);
-    if (resetStyle) {
-      this.config.set("api.image.style", "realistic");
-      const styleSelect = document.getElementById("image-style");
-      if (styleSelect) styleSelect.value = "realistic";
-      // Mood resets with the style, so a mood picked for one card doesn't
-      // quietly carry into every new one.
-      this.config.set("api.image.mood", "");
-      const moodSelect = document.getElementById("image-mood");
-      if (moodSelect) moodSelect.value = "";
-    }
-    // A Look outlives the card it was set for and replaces the Style Preset,
-    // so say when one is shaping a new character's portrait.
+    // A Look outlives the card it was set for, so say when one is shaping a
+    // new character's portrait.
     const activeLook = window.apiHandler?.getActiveLook?.();
     if (activeLook) {
-      this.showStreamMessage(`🎨 Using Look: ${activeLook.name || "Custom look"} (clear it under Image → 🎨 Look to go back to the Style Preset)\n`);
+      this.showStreamMessage(`🎨 Using Look: ${activeLook.name || "Custom look"} (change it under Image → 🎨 Look)\n`);
     }
     if (window.apiHandler) window.apiHandler.lastGeneratedImagePrompt = null;
 
@@ -390,7 +413,6 @@ Object.assign(CharacterGeneratorApp.prototype, {
         effectivePrompt,
         model,
         cardType,
-        undefined,
         this._getGuidance(),
       );
 
@@ -464,266 +486,6 @@ Object.assign(CharacterGeneratorApp.prototype, {
         "error",
       );
     }
-  },
-
-
-  async handleGenerateFourPrompts() {
-    if (!this.currentCharacter) {
-      this.showNotification("Please generate a character first", "warning");
-      return;
-    }
-
-    const imageApiBase = this.config.get("api.image.baseUrl");
-    const imageApiKey = this.config.get("api.image.apiKey");
-
-    if (!imageApiBase || !imageApiKey) {
-      this.showNotification("Please configure image API settings first", "warning");
-      return;
-    }
-
-    this.openImageOptionsModal();
-    const modalTitle = document.querySelector("#image-options-modal .modal-title");
-    if (modalTitle) modalTitle.innerHTML = "🖼️ Choose Styles for Variations";
-
-    const grid = document.getElementById("image-options-grid");
-    const loading = document.getElementById("image-options-loading");
-    const loadingText = loading.querySelector("p");
-    if (loadingText) loadingText.textContent = "Generating style variations... this might take a minute.";
-
-    loading.style.display = "none";
-
-    // Grab options from main dropdown or fallback
-    const mainStyleSelect = document.getElementById("image-style");
-    let styleOptionsHtml = '';
-    if (mainStyleSelect) {
-      styleOptionsHtml = mainStyleSelect.innerHTML;
-    } else {
-      const styles = ["", "realistic", "anime", "hand-drawn-anime", "painted-anime", "grunge-anime", "waifu", "comic", "cinematic", "fantasy", "cyberpunk", "3d-render", "watercolor", "pixel", "oil-painting", "concept-art", "sci-fi"];
-      styleOptionsHtml = styles.map(s => `<option value="${s}">${s === "" ? 'Default / None' : s}</option>`).join('');
-    }
-
-    const mainMoodSelect = document.getElementById("image-mood");
-    let moodOptionsHtml = '';
-    if (mainMoodSelect) {
-      moodOptionsHtml = mainMoodSelect.innerHTML;
-    } else {
-      const moods = ["", "bright-cheerful", "dark-gothic", "somber-melancholic", "romantic-soft", "energetic-dynamic", "mysterious-eerie", "sexy-seductive", "epic-heroic", "dreamy-ethereal", "gritty-cinematic"];
-      moodOptionsHtml = moods.map(s => `<option value="${s}">${s === "" ? 'Default / None' : s}</option>`).join('');
-    }
-
-    grid.innerHTML = `
-      <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem; background: var(--surface-color); border-radius: 0.5rem; border: 1px solid var(--border);">
-        <p style="margin: 0; color: var(--text-primary); font-weight: 500;">Select up to 4 styles and moods for your image variations:</p>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
-          <div style="display: flex; gap: 0.5rem;">
-            <select id="style-choice-0" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              ${styleOptionsHtml}
-            </select>
-            <select id="mood-choice-0" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              ${moodOptionsHtml}
-            </select>
-          </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <select id="style-choice-1" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              <option value="SKIP">-- Skip --</option>
-              ${styleOptionsHtml}
-            </select>
-            <select id="mood-choice-1" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              ${moodOptionsHtml}
-            </select>
-          </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <select id="style-choice-2" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              <option value="SKIP">-- Skip --</option>
-              ${styleOptionsHtml}
-            </select>
-            <select id="mood-choice-2" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              ${moodOptionsHtml}
-            </select>
-          </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <select id="style-choice-3" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              <option value="SKIP">-- Skip --</option>
-              ${styleOptionsHtml}
-            </select>
-            <select id="mood-choice-3" class="content-box" style="flex: 1; padding: 0.5rem; color: var(--text-primary); background-color: var(--bg-color); border: 1px solid var(--border); border-radius: 0.25rem;">
-              ${moodOptionsHtml}
-            </select>
-          </div>
-        </div>
-        <button id="start-generate-styles-btn" class="btn-primary" style="align-self: flex-start; padding: 0.5rem 2rem;">Generate Images</button>
-      </div>
-    `;
-
-    // Initialize defaults
-    const currentStyle = this.config.get("api.image.style");
-    if (currentStyle !== undefined) {
-      const firstSelect = document.getElementById("style-choice-0");
-      if (firstSelect) firstSelect.value = currentStyle;
-    }
-    
-    const currentMood = this.config.get("api.image.mood");
-    if (currentMood !== undefined) {
-      const firstMoodSelect = document.getElementById("mood-choice-0");
-      if (firstMoodSelect) firstMoodSelect.value = currentMood;
-    }
-
-    // Set 1,2,3 to SKIP explicitly
-    [1, 2, 3].forEach(i => {
-        const sel = document.getElementById(`style-choice-${i}`);
-        if (sel) sel.value = "SKIP";
-    });
-
-    const startBtn = document.getElementById("start-generate-styles-btn");
-    startBtn.onclick = async () => {
-      const selectedVariations = [0, 1, 2, 3]
-        .map(i => ({
-          style: document.getElementById(`style-choice-${i}`)?.value,
-          mood: document.getElementById(`mood-choice-${i}`)?.value
-        }))
-        .filter(v => v.style !== undefined && v.style !== "SKIP");
-
-      if (selectedVariations.length === 0) {
-        this.showNotification("Please select at least one style.", "warning");
-        return;
-      }
-
-      // Start Generation
-      grid.innerHTML = "";
-      loading.style.display = "block";
-      if (modalTitle) modalTitle.innerHTML = "🖼️ Choose an Image Option";
-
-      const model = this.config.get("api.image.model") || firstImageModelWithCapability("generate", this.config);
-      if (!model) {
-        loading.style.display = "none";
-        this.showNotification("No active image model selected", "warning");
-        return;
-      }
-
-      try {
-        const cardType = this.currentCharacter?.cardType || document.getElementById("card-type-select")?.value || "single";
-        
-        // Find if they selected the same style+mood multiple times to ensure we push for more variety
-        const variationCounts = {};
-        selectedVariations.forEach(v => {
-          const key = `${v.style}-${v.mood}`;
-          variationCounts[key] = (variationCounts[key] || 0) + 1;
-        });
-
-        // If the user already has a generated/typed prompt in the textarea, use it as guidance
-        // so the LLM uses it as the core idea but rewrites it in the selected style
-        const customPromptTextarea = document.getElementById("custom-image-prompt");
-        const existingPrompt = customPromptTextarea?.value?.trim();
-
-        const promises = selectedVariations.map(async (variation, index) => {
-          const style = variation.style;
-          const mood = variation.mood;
-          const countKey = `${style}-${mood}`;
-          
-          try {
-            let specificGuidance = this._getGuidance() || "";
-            if (existingPrompt) {
-              specificGuidance = `Base the image heavily on this idea: "${existingPrompt}"\n\n` + specificGuidance;
-            }
-            
-            // If they selected the same variation multiple times, we need to force the LLM to give us variety
-            if (variationCounts[countKey] > 1) {
-                const variationHint = `This is variation ${index + 1}. Ensure the composition, pose, camera angle, or framing is distinctly unique compared to other variations.`;
-                specificGuidance = specificGuidance ? `${specificGuidance}\n\n${variationHint}` : variationHint;
-            }
-
-            // 1. Generate a unique prompt for this specific style and variation
-            const generatedPrompt = await window.apiHandler.generateImagePrompt(
-              this.currentCharacter.description,
-              this.currentCharacter.name,
-              cardType,
-              specificGuidance,
-              style,
-              mood
-            );
-
-            // 2. Generate the image using this unique prompt
-            const imageUrl = await window.apiHandler.generateImage(
-              this.currentCharacter.description,
-              this.currentCharacter.name,
-              generatedPrompt,
-              model,
-              cardType,
-              style
-            );
-
-            let displayUrl = imageUrl;
-            if (imageUrl && !imageUrl.startsWith("blob:") && !imageUrl.startsWith("data:")) {
-              const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(imageUrl)}`;
-              const response = await (window.authFetch || fetch)(proxyUrl);
-              if (response.ok) {
-                const blob = await response.blob();
-                displayUrl = URL.createObjectURL(blob);
-              }
-            }
-            let label = style === "" ? "Default" : style;
-            if (mood !== "") label += ` / ${mood}`;
-            return { url: displayUrl, prompt: generatedPrompt, model, label, index, styleUsed: style, moodUsed: mood };
-          } catch (err) {
-            console.error(`Variation "${style}" (mood: ${mood}) failed:`, err);
-            return null;
-          }
-        });
-
-        const results = await Promise.all(promises);
-        loading.style.display = "none";
-
-        const validResults = results.filter((r) => r !== null);
-        if (validResults.length === 0) throw new Error("All image generations failed.");
-
-        // Track all pending candidates
-        const newBlobUrls4p = validResults.map(r => r.url);
-        this._pendingCandidateUrls = newBlobUrls4p;
-
-        if (modalTitle) modalTitle.innerHTML = "🖼️ Choose an Image Variation";
-
-        // Prepend current image for comparison
-        this._insertCurrentImageCard(grid, newBlobUrls4p);
-
-        validResults.forEach((res) => {
-          const wrapper = document.createElement("div");
-          wrapper.style.cursor = "pointer";
-          wrapper.style.border = "2px solid transparent";
-          wrapper.style.borderRadius = "0.5rem";
-          wrapper.style.overflow = "hidden";
-          wrapper.style.transition = "border-color 0.2s";
-          wrapper.style.backgroundColor = "var(--surface-color)";
-          wrapper.onmouseenter = () => (wrapper.style.border = "2px solid var(--accent)");
-          wrapper.onmouseleave = () => (wrapper.style.border = "2px solid transparent");
-          
-          wrapper.onclick = () => {
-            const styleSelect = document.getElementById("image-style");
-            if (styleSelect) styleSelect.value = res.styleUsed;
-            const moodSelect = document.getElementById("image-mood");
-            if (moodSelect) moodSelect.value = res.moodUsed;
-            
-            if (styleSelect || moodSelect) this.saveAPISettings(); // from CharacterGeneratorApp
-            this.selectImageOption(res.url, res.prompt, res.model, validResults);
-          };
-          
-          wrapper.innerHTML = `
-            <img src="${res.url}" style="width:100%;height:auto;display:block;" alt="${res.label}">
-            <div style="padding:0.5rem;text-align:center;font-size:0.8rem;color:var(--text-secondary);background:rgba(0,0,0,0.1);border-top:1px solid var(--border);font-family:monospace;">${res.label} · ${res.model}</div>
-          `;
-          grid.appendChild(wrapper);
-        });
-
-        // Wire gallery triggers
-        const galleryImages4p = validResults.map(r => ({ url: r.url, prompt: r.prompt || "", model: r.model || "", label: r.label || `Option ${r.index + 1}` }));
-        this._makeImageGalleryable(grid, galleryImages4p);
-
-        this.openImageOptionsModal();
-        this.showNotification(`Generated ${validResults.length} style variations!`, "success");
-      } catch (error) {
-        loading.style.display = "none";
-        this.showNotification(`Failed to generate images: ${error.message}`, "error");
-      }
-    };
   },
 
   // ⚔️ Compare Models: the same character drawn by several models side by
@@ -874,7 +636,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
         if (basePrompt) {
           prompt = isShort ? await window.apiHandler.truncateImagePrompt(basePrompt) : basePrompt;
         } else {
-          prompt = await window.apiHandler.generateImagePrompt(description, character.name, cardType, guidance, undefined, undefined, first);
+          prompt = await window.apiHandler.generateImagePrompt(description, character.name, cardType, guidance, first);
         }
       } catch (err) {
         console.error(`Compare Models: prompt for ${groupModels.join(", ")} failed:`, err);
@@ -894,7 +656,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
       if (!prompt || !isLive(card)) return;
       setStatus(model, "🎨 Generating…");
       try {
-        const imageUrl = await window.apiHandler.generateImage(description, character.name, prompt, model, cardType, undefined, guidance);
+        const imageUrl = await window.apiHandler.generateImage(description, character.name, prompt, model, cardType, guidance);
         const url = await this._fetchAsDisplayUrl(imageUrl);
         if (!isLive(card)) {
           archiveLate(url);
@@ -952,236 +714,11 @@ Object.assign(CharacterGeneratorApp.prototype, {
     return URL.createObjectURL(await response.blob());
   },
 
-  async handleForgeImage() {
-    if (!this.currentCharacter) {
-      this.showNotification("Please generate a character first", "warning");
-      return;
-    }
-
-    const forgeEnabled = this.config.get("api.image.localForge.enabled");
-    const forgeUrl = this.config.get("api.image.localForge.url") || "http://127.0.0.1:7860";
-
-    if (!forgeEnabled) {
-      this.showNotification(
-        "Local Forge is not enabled. Go to ⚙️ Settings → Image API Settings → Local WebUI Forge and toggle it on.",
-        "warning",
-        6000,
-      );
-      return;
-    }
-
-    this.openImageOptionsModal();
-    const modalTitle = document.querySelector("#image-options-modal .modal-title");
-    if (modalTitle) modalTitle.innerHTML = `🔧 Local Forge`;
-
-    const grid = document.getElementById("image-options-grid");
-    const loading = document.getElementById("image-options-loading");
-    const loadingText = loading.querySelector("p");
-    if (loadingText) loadingText.textContent = `Generating locally via Forge (${forgeUrl})… this may take a minute.`;
-
-    grid.innerHTML = "";
-    loading.style.display = "block";
-
-    try {
-      // Reuse the existing prompt if one is in the textarea, otherwise generate via text API
-      const customPromptTextarea = document.getElementById("custom-image-prompt");
-      let imagePrompt = customPromptTextarea?.value?.trim();
-      const cardType = this.currentCharacter?.cardType || document.getElementById("card-type-select")?.value || "single";
-      if (!imagePrompt) {
-        this.showNotification("Building image prompt…", "info");
-        try {
-          imagePrompt = await window.apiHandler.generateImagePrompt(
-            this.currentCharacter.description,
-            this.currentCharacter.name,
-            cardType,
-            this._getGuidance(),
-          );
-          if (customPromptTextarea) {
-            customPromptTextarea.value = imagePrompt;
-            if (this.currentCharacter) this.currentCharacter.imagePrompt = imagePrompt;
-            window.updatePromptCharCount();
-          }
-        } catch (e) {
-          imagePrompt = window.apiHandler.buildDirectImagePrompt(
-            this.currentCharacter.description,
-            this.currentCharacter.name,
-          );
-        }
-      }
-
-      const blobUrl = await window.apiHandler.generateForgeImage(imagePrompt);
-
-      loading.style.display = "none";
-
-      // Archive to history immediately — don't rely on the modal being
-      // closed later to sweep it up via _pendingCandidateUrls. If the user
-      // closed this modal while Forge was generating (or never revisits
-      // it), the image must still land in history rather than being lost.
-      // (Removed again in selectImageOption if the user picks it as current.)
-      this._addToHistory(blobUrl);
-
-      // Track pending candidate
-      this._pendingCandidateUrls = [blobUrl];
-
-      // Show current image for comparison if one exists
-      this._insertCurrentImageCard(grid, [blobUrl]);
-      if (this.currentImageUrl) {
-        const mt = document.querySelector("#image-options-modal .modal-title");
-        if (mt) mt.innerHTML = `🔧 Compare & Choose — Local Forge`;
-      }
-
-      const wrapper = document.createElement("div");
-      wrapper.style.cssText = "cursor:pointer;border:2px solid transparent;border-radius:0.5rem;overflow:hidden;transition:border-color 0.2s;background:var(--surface-color);width:100%;position:relative;";
-      wrapper.onmouseenter = () => (wrapper.style.border = "2px solid var(--accent)");
-      wrapper.onmouseleave = () => (wrapper.style.border = "2px solid transparent");
-      wrapper.onclick = () => this.selectImageOption(blobUrl, imagePrompt, `local-forge`, [{ url: blobUrl }]);
-
-      wrapper.innerHTML = `
-        <div style="position:absolute;top:0.5rem;left:0.5rem;background:var(--accent);color:#fff;font-size:0.7rem;font-weight:700;padding:0.2rem 0.55rem;border-radius:999px;z-index:1;letter-spacing:0.04em;">NEW</div>
-        <img src="${blobUrl}" style="width: 100%; height: auto; display: block;" alt="Forge generated image">
-        <div style="padding: 1rem; text-align: center; background: rgba(0,0,0,0.1); border-top: 1px solid var(--border);">
-          <button class="btn-primary" style="width: 100%;">Use This Image</button>
-          <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.4rem;">🔧 Local Forge · ${forgeUrl}</div>
-        </div>
-      `;
-      grid.appendChild(wrapper);
-
-      // Wire gallery trigger
-      this._makeImageGalleryable(grid, [{ url: blobUrl, prompt: imagePrompt || "", model: "local-forge", label: "Local Forge" }]);
-
-      this.openImageOptionsModal();
-      this.showNotification("Local Forge image generated! Compare and choose.", "success");
-    } catch (error) {
-      console.error("Forge image error:", error);
-      loading.style.display = "none";
-      this.closeImageOptionsModal();
-      this.showNotification(`🔧 Forge failed: ${error.message}`, "error");
-    }
-  },
-
-  // Sends the current portrait + a plain-language instruction to an
-  // image-to-image model (e.g. flux-2-pro-image-to-image, flux-kontext),
-  // aiming to keep the character consistent while changing pose/outfit/style.
-  async handleEditImage() {
-    if (!this.currentCharacter) {
-      this.showNotification("Please generate a character first", "warning");
-      return;
-    }
-    if (!this.currentImageUrl) {
-      this.showNotification("Please generate or upload an image first", "warning");
-      return;
-    }
-
-    const instructionEl = document.getElementById("image-edit-instruction");
-    const instruction = instructionEl?.value?.trim();
-    if (!instruction) {
-      this.showNotification("Describe what you want to change first", "warning");
-      instructionEl?.focus();
-      return;
-    }
-
-    const imageApiBase = this.config.get("api.image.baseUrl");
-    const imageApiKey = this.config.get("api.image.apiKey");
-    if (!imageApiBase || !imageApiKey) {
-      this.showNotification("Please configure image API settings first", "warning");
-      return;
-    }
-    const editModel = this.config.get("api.image.editModel") || "flux-2-pro-image-to-image";
-
-    this.openImageOptionsModal();
-    const modalTitle = document.querySelector("#image-options-modal .modal-title");
-    if (modalTitle) modalTitle.innerHTML = "✨ Edit Image";
-
-    const grid = document.getElementById("image-options-grid");
-    const loading = document.getElementById("image-options-loading");
-    const loadingText = loading.querySelector("p");
-    if (loadingText) loadingText.textContent = `Editing image with ${editModel}… this may take a minute.`;
-
-    grid.innerHTML = "";
-    loading.style.display = "block";
-
-    try {
-      const sourceBlob = await this.imageGenerator.convertToBlob(this.currentImageUrl);
-      const imageBase64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("Failed to read current image"));
-        reader.readAsDataURL(sourceBlob);
-      });
-
-      const resultUrl = await window.apiHandler.editImage({ imageBase64, instruction, model: editModel });
-
-      // Convert remote result to a blob URL via proxy for CORS-safe display
-      let blobUrl = resultUrl;
-      if (!resultUrl.startsWith("blob:") && !resultUrl.startsWith("data:")) {
-        const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(resultUrl)}`;
-        const response = await (window.authFetch || fetch)(proxyUrl);
-        if (response.ok) blobUrl = URL.createObjectURL(await response.blob());
-      }
-
-      loading.style.display = "none";
-
-      this._insertCurrentImageCard(grid, [blobUrl]);
-      if (this.currentImageUrl) {
-        const mt = document.querySelector("#image-options-modal .modal-title");
-        if (mt) mt.innerHTML = "✨ Compare & Choose — Edited Image";
-      }
-
-      const wrapper = document.createElement("div");
-      wrapper.style.cssText = "cursor:pointer;border:2px solid transparent;border-radius:0.5rem;overflow:hidden;transition:border-color 0.2s;background:var(--surface-color);width:100%;position:relative;";
-      wrapper.onmouseenter = () => (wrapper.style.border = "2px solid var(--accent)");
-      wrapper.onmouseleave = () => (wrapper.style.border = "2px solid transparent");
-      // Deliberately not using the shared selectImageOption() here: it overwrites
-      // the "custom-image-prompt" textarea (the full character image prompt)
-      // with whatever's passed as the prompt, and switches api.image.model to
-      // match — both wrong for an edit model, which isn't meant to become the
-      // default text-to-image model or replace the card's real image prompt.
-      wrapper.onclick = async () => {
-        this._pendingCandidateUrls = null;
-        this.closeImageOptionsModal();
-        if (this.currentImageUrl && this.currentImageUrl !== blobUrl) {
-          this._archiveCurrentImage();
-        }
-        this.currentImageUrl = blobUrl;
-        const imageContainer = document.getElementById("image-content");
-        if (imageContainer) {
-          imageContainer.innerHTML = window.imageGenerator.formatImageForDisplay(blobUrl);
-        }
-        this.showNotification("Edited image selected and saved to card!", "success");
-        await this.saveCardToLibrary();
-        await this.refreshLibraryViews();
-      };
-
-      wrapper.innerHTML = `
-        <div style="position:absolute;top:0.5rem;left:0.5rem;background:var(--accent);color:#fff;font-size:0.7rem;font-weight:700;padding:0.2rem 0.55rem;border-radius:999px;z-index:1;letter-spacing:0.04em;">NEW</div>
-        <img src="${blobUrl}" style="width: 100%; height: auto; display: block;" alt="Edited image">
-        <div style="padding: 1rem; text-align: center; background: rgba(0,0,0,0.1); border-top: 1px solid var(--border);">
-          <button class="btn-primary" style="width: 100%;">Use This Image</button>
-          <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.4rem;">✨ ${editModel}</div>
-        </div>
-      `;
-      grid.appendChild(wrapper);
-
-      this._makeImageGalleryable(grid, [{ url: blobUrl, prompt: instruction, model: editModel, label: "Edited" }]);
-
-      this.openImageOptionsModal();
-      this.showNotification("Image edited! Compare and choose.", "success");
-    } catch (error) {
-      console.error("Image edit error:", error);
-      loading.style.display = "none";
-      this.closeImageOptionsModal();
-      this.showNotification(`✨ Edit failed: ${error.message}`, "error", 6000);
-    }
-  },
-
-  // Same image-to-image editing as handleEditImage(), but for the pre-card
-  // reference image (this.referenceImageDataUrl) instead of a card's portrait.
-  // Kept as its own function rather than a target-branch of handleEditImage()
-  // because the "current vs edited" compare step there leans on card-coupled
-  // helpers (_insertCurrentImageCard's history archiving, saveCardToLibrary)
-  // that don't apply — there's no card yet. Builds its own lightweight
-  // current/new comparison instead, and re-describes the image on accept
-  // (same as the crop/in-fill reference paths).
+  // Image-to-image editing of the pre-card reference image
+  // (this.referenceImageDataUrl). There's no card yet, so it builds its own
+  // lightweight current/new comparison, and re-describes the image on accept
+  // (same as the crop/in-fill reference paths). A card's portrait is edited in
+  // the Playground instead (🎨 Playground).
   async handleEditReferenceImage() {
     if (!this.referenceImageDataUrl) {
       this.showNotification("Upload or paste a reference image first", "warning");
@@ -2032,33 +1569,6 @@ Object.assign(CharacterGeneratorApp.prototype, {
 
     await this.saveCardToLibrary();
     await this.refreshLibraryViews();
-  },
-
-  async handleStyleImageFile(file) {
-    try {
-      const extractBtn = document.getElementById("extract-style-btn");
-      if (extractBtn) extractBtn.textContent = "⏳...";
-
-      this.imageGenerator.validateImageFile(file);
-      const dataUrl = await this.prepareReferenceImageForVision(file);
-
-      this.showNotification("Analyzing style from image...", "info");
-      const styleDescription = await this.apiHandler.extractStyleFromImage(dataUrl);
-
-      const customStyleInput = document.getElementById("custom-image-style-input");
-      if (customStyleInput) {
-          customStyleInput.value = styleDescription;
-          this.saveAPISettings();
-      }
-
-      this.showNotification("Style extracted successfully!", "success");
-    } catch (error) {
-      console.error("Style extraction failed:", error);
-      this.showNotification(`Style extraction failed: ${error.message}`, "error");
-    } finally {
-      const extractBtn = document.getElementById("extract-style-btn");
-      if (extractBtn) extractBtn.textContent = "🖼️ Extract";
-    }
   },
 
   // ═══ PASTE IMAGE MODAL ═══

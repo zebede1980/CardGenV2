@@ -213,8 +213,8 @@
   const GROUP_BY_KEY = Object.fromEntries(GROUPS.map(g => [g.key, g]));
 
   // Built-in looks: a starting point each, all still editable. The old Style
-  // Presets reach the builder separately (see builtInLooks in prompt-builder.js)
-  // so nothing they did is lost.
+  // Presets are STYLE_PRESETS below (made into looks by presetLooks in
+  // prompt-builder.js) so nothing they did is lost.
   const STARTER_LOOKS = [
     { id: "builtin:analog-cyberpunk", name: "Analog cyberpunk photo", picks: {
       medium: ["Analog film photo"], framing: ["Waist-up"], angle: ["Eye level"], composition: ["Symmetrical frontal"],
@@ -329,6 +329,24 @@
       extra: "high-key fashion editorial, stark black and white with one bold red accent, sumi-e ink brushwork" },
   ];
 
+  // The old Style Presets, as looks: a medium pick named after the preset plus
+  // its cues (apiHandler.styleCues). Ids are getImageStyleTags keys, and a
+  // tag-trained model still gets the preset's tags after a prompt written to
+  // one (generateImage in api-image.js).
+  const STYLE_PRESETS = [
+    { value: "2.5d-realistic-anime", name: "2.5D Realistic Anime" },
+    { value: "realistic", name: "Realistic / Photography" },
+    { value: "cinematic", name: "Cinematic" },
+    { value: "digital-art", name: "Digital Art" },
+    { value: "anime", name: "Anime" },
+    { value: "3d-render", name: "3D Render" },
+    { value: "fantasy", name: "Fantasy Art" },
+    { value: "sci-fi", name: "Sci-Fi" },
+    { value: "comic-book", name: "Comic Book" },
+    { value: "oil-painting", name: "Oil Painting" },
+    { value: "watercolor", name: "Watercolor" },
+  ];
+
   function emptyLook(name = "") {
     return { name, picks: {}, extra: "", fromImage: "" };
   }
@@ -403,7 +421,7 @@
   }
 
   window.PromptLook = {
-    SECTIONS, GROUPS, GROUP_BY_KEY, STARTER_LOOKS, DESCRIPTIONS,
+    SECTIONS, GROUPS, GROUP_BY_KEY, STARTER_LOOKS, STYLE_PRESETS, DESCRIPTIONS,
     emptyLook, normalise, isEmpty, countPicks, isPhotoMedium, chosenLines, openGroups, summary,
   };
 })();

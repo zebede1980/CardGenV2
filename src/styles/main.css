@@ -552,13 +552,6 @@ button[aria-busy="true"]:hover {
     margin-top: 0.75rem;
 }
 
-.image-controls-wrapper {
-    background: var(--surface-muted);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 0.66rem;
-}
-
 .image-buttons-row {
     display: flex;
     flex-wrap: wrap;
@@ -4357,10 +4350,35 @@ html.pb-open, html.pb-open body { overflow: hidden; }
 
 /* Hosts: Playground's Build button and Character Gen's Look row */
 .pb-build-btn { border-color: var(--accent) !important; color: var(--accent-strong) !important; }
-.pb-look-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; padding: 0.65rem 0.75rem; border: 1px dashed var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); }
-.pb-look-row .pb-look-meta { flex: 1 1 12rem; min-width: 0; }
-.pb-look-row strong { display: block; font-size: 0.88rem; }
-.pb-look-row span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--text-secondary); }
+
+/* ── Character Gen: Image section ──
+   Portrait, then Make (Generate / Compare / Playground), then the settings
+   (Look, Steer, Model | Shape, Prompt), then Bring in (Upload … History). */
+.cg-img-make { margin-top: 0.75rem; }
+/* Two short rows, not the one-button-a-row stack phones get for other rows. */
+.image-buttons-row.cg-img-make, .image-buttons-row.cg-img-source { display: flex; }
+.cg-img-make > button { flex: 1 1 6rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.cg-img-make > #generate-image-final-btn { flex-basis: 100%; }
+.cg-img-controls { margin-top: 0.9rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); }
+.cg-img-controls .form-group { margin-bottom: 0.75rem; }
+.cg-img-controls .label { display: block; margin-bottom: 0.3rem; }
+.cg-img-look-pick { display: flex; gap: 0.5rem; align-items: stretch; }
+.cg-img-look-pick select { flex: 1 1 auto; min-width: 0; }
+.cg-img-look-pick .btn-small { flex: 0 0 auto; white-space: nowrap; }
+.cg-img-hint { margin: 0.3rem 0 0; font-size: 0.75rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cg-img-soft { font-weight: 400; color: var(--text-secondary); font-size: 0.85em; }
+.cg-img-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(7rem, 2fr); gap: 0.6rem; }
+.cg-img-pair select { width: 100%; min-width: 0; }
+/* 16px stops iOS zooming the page when a field is tapped. */
+.cg-img-controls select, .cg-img-controls input, .cg-img-controls textarea { font-size: 16px; }
+.cg-img-prompt > summary { cursor: pointer; font-weight: 500; padding: 0.45rem 0.5rem; border-radius: var(--radius-sm); background: var(--accent-soft); user-select: none; }
+.cg-img-prompt-body { padding-top: 0.5rem; }
+.cg-img-prompt textarea { width: 100%; font-family: monospace; resize: vertical; padding-bottom: 1.8rem; }
+#prompt-char-count { position: absolute; bottom: 0.5rem; right: 0.5rem; font-size: 0.75rem; color: var(--text-soft); background: var(--surface-strong); padding: 0.125rem 0.25rem; border-radius: 0.25rem; pointer-events: none; }
+.cg-img-prompt-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
+.cg-img-prompt-actions .cg-img-hint { margin: 0; }
+.cg-img-source { margin-top: 0.75rem; }
+.cg-img-source > button { flex: 1 1 4.5rem; padding-left: 0.4rem; padding-right: 0.4rem; }
 
 /* ── ✨ Auto-written stories (src/scripts/story-autowriter.js) ────────────────
    The sheets reuse the Prompt Builder's .pb-overlay/.pb-sheet layout. Buttons

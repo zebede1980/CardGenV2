@@ -193,9 +193,7 @@ Object.assign(APIHandler.prototype, {
     customPrompt = null,
     modelOverride = null,
     cardType = "single",
-    styleOverride = undefined,
     guidance = "",
-    moodOverride = undefined
   ) {
     const model = modelOverride || this.config.get("api.image.model");
     const modelSettings = this.config.get("api.image.modelSettings") || {};
@@ -211,7 +209,7 @@ Object.assign(APIHandler.prototype, {
       console.log("Character description length:", characterDescription?.length || 0);
       if (guidance) console.log("Guidance:", guidance);
       try {
-        imagePrompt = await this.generateImagePrompt(characterDescription, characterName, cardType, guidance, styleOverride, moodOverride);
+        imagePrompt = await this.generateImagePrompt(characterDescription, characterName, cardType, guidance);
       } catch (error) {
         console.error("Failed to generate image prompt:", error);
         throw new Error(`Failed to generate image prompt: ${error.message}`);
@@ -228,38 +226,14 @@ Object.assign(APIHandler.prototype, {
 
     this.lastGeneratedImagePrompt = imagePrompt;
 
-    // On the Style Preset path, prose and tag prompts get the style and mood
-    // bookended on here, to enforce them; the writer starts them at the
-    // subject so the opening joins up. Fragment prompts and prompts written to
-    // a Look carry their own style, and a bookend on top used to read as
-    // "…illustration of A 2.5D anime image of a portrait of…" plus a pile of
-    // SD tags.
+    // A tag-trained model (Illustrious…) drawing a prompt written to one of
+    // the old Style Presets' looks still gets that preset's tags after it, as
+    // the Style Preset dropdown used to add them. Prose and fragment prompts
+    // carry the look in their own words.
     let finalApiPrompt = imagePrompt;
-    const lookActive = styleOverride === undefined && moodOverride === undefined && !!this.getActiveLook();
     const writtenAs = this._promptFormats?.get(imagePrompt.trim()) || this.imagePromptPrefs(model).format;
-    const naturalLanguage = lookActive || writtenAs === "fragments";
-
-    const activeStyle = styleOverride !== undefined ? styleOverride : this.config.get("api.image.style");
-    const activeMood = moodOverride !== undefined ? moodOverride : this.config.get("api.image.mood");
-
-    if (naturalLanguage) {
-      // Nothing to add.
-    } else if (activeStyle && activeStyle !== "custom") {
-      const styleTags = this.getImageStyleTags(activeStyle);
-      if (styleTags && (styleTags.prefix || styleTags.suffix)) {
-        finalApiPrompt = `${styleTags.prefix ? styleTags.prefix + " " : ""}${finalApiPrompt}${styleTags.suffix ? ", " + styleTags.suffix : ""}`;
-      }
-    } else if (activeStyle === "custom") {
-      const customStyleText = this.config.get("api.image.customStyleText");
-      if (customStyleText && customStyleText.trim()) {
-        finalApiPrompt = `${finalApiPrompt}, in the style of ${customStyleText.trim()}, masterpiece, best quality, highly detailed`;
-      }
-    }
-
-    if (!naturalLanguage && activeMood && activeMood.trim()) {
-      const formattedMood = activeMood.replace(/-/g, " ");
-      finalApiPrompt = `${finalApiPrompt}, ${formattedMood} mood, ${formattedMood} atmosphere, evocative lighting`;
-    }
+    const preset = writtenAs === "tags" ? this.activeStylePreset() : "";
+    if (preset) finalApiPrompt = this._appendMissingTags(finalApiPrompt, this.getImageStyleTags(preset).suffix);
 
     const IMAGE_PROMPT_MAX = promptLengthPref === "short" ? 1000 : 10000;
     
@@ -892,29 +866,21 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     }
   },
 
-  // Character Gen's way in to writeImagePrompt: the card is the subject. The
-  // look is Character Gen's active Look when one is set, otherwise the Style
-  // Preset and Mood as before. An explicit style or mood (Gen 4 picks one per
-  // variation) always wins over the Look. `modelOverride` writes for that
-  // model's preferences instead of the active model's — Compare Models drafts
-  // one per model.
-  async generateImagePrompt(characterDescription, characterName, cardType = "single", guidance = "", styleOverride = undefined, moodOverride = undefined, modelOverride = null) {
+  // Character Gen's way in to writeImagePrompt: the card is the subject and
+  // the look is Character Gen's active Look (none: the AI picks one).
+  // `modelOverride` writes for that model's preferences instead of the active
+  // model's — Compare Models drafts one per model.
+  async generateImagePrompt(characterDescription, characterName, cardType = "single", guidance = "", modelOverride = null) {
     if (!characterDescription || !characterName) {
       throw new Error("Character description and name are required to generate an image prompt");
     }
 
     const imageModel = modelOverride || this.config.get("api.image.model");
-    const explicitStyle = styleOverride !== undefined || moodOverride !== undefined;
-    const look = explicitStyle ? null : this.getActiveLook();
     const prefs = this.imagePromptPrefs(imageModel);
 
     const prompt = await this.writeImagePrompt({
       subject: { kind: "card", name: characterName, description: characterDescription, cardType, direction: guidance },
-      look,
-      legacyStyle: look ? null : {
-        style: styleOverride !== undefined ? styleOverride : this.config.get("api.image.style"),
-        mood: moodOverride !== undefined ? moodOverride : this.config.get("api.image.mood"),
-      },
+      look: this.getActiveLook(),
       format: prefs.format,
       detail: prefs.detail,
       model: imageModel,
@@ -926,8 +892,8 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     return final;
   },
 
-  // Which format each recent prompt was written in, so generateImage adds the
-  // Style Preset bookends by how the prompt was written rather than by the
+  // Which format each recent prompt was written in, so generateImage adds a
+  // Style Preset's tags by how the prompt was written rather than by the
   // model drawing it. They differ when a new character's local model fails
   // and the hosted fallback draws the prompt already written for it — a
   // fragments prompt with an opening bolted on brought back the doubled
@@ -940,11 +906,24 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     while (this._promptFormats.size > 20) this._promptFormats.delete(this._promptFormats.keys().next().value);
   },
 
-  // Character Gen's active Look, or null when none is set (then the Style
-  // Preset and Mood apply).
+  // Character Gen's active Look, or null when none is set (the AI decides).
   getActiveLook() {
     const look = window.PromptLook?.normalise(this.config.get("api.image.activeLook"));
     return look && !window.PromptLook.isEmpty(look) ? look : null;
+  },
+
+  // The Style Preset key ("realistic"…) when the active Look is one of the old
+  // presets as it comes, unedited; otherwise "".
+  activeStylePreset() {
+    const id = this.config.get("api.image.activeLookId") || "";
+    return id.startsWith("preset:") && this.getActiveLook() ? id.slice("preset:".length) : "";
+  },
+
+  // Adds the comma-separated tags in `tags` that the prompt doesn't have yet.
+  _appendMissingTags(prompt, tags) {
+    const have = prompt.toLowerCase();
+    const add = String(tags || "").split(",").map(t => t.trim()).filter(t => t && !have.includes(t.toLowerCase()));
+    return add.length ? `${prompt.replace(/[\s,]+$/, "")}, ${add.join(", ")}` : prompt;
   },
 
   // How a model wants its prompt written, from its Settings. Unticked models
@@ -958,7 +937,7 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     return { format, detail: settings.promptLengthPref === "short" ? "short" : "rich" };
   },
 
-  // The one image-prompt writer, behind Draft Prompt, Gen 4, Compare Models,
+  // The one image-prompt writer, behind Draft Prompt, Compare Models,
   // batch, Inspire Me and the Prompt Builder. Streams and is resumable, so a
   // phone locking mid-write picks up where it left off rather than paying for
   // the call again.
@@ -966,7 +945,6 @@ Describe only what can be seen. No character names, no headings, lists or quotat
   // spec: {
   //   subject: { kind: "idea", idea } | { kind: "card", name, description, cardType, direction },
   //   look,          // PromptLook look, or null
-  //   legacyStyle,   // { style, mood } from the Style Preset / Mood, used when there's no look
   //   format,        // "fragments" | "prose" | "tags"
   //   detail,        // "short" | "rich" | "max"
   //   surprise,      // bold choices for everything left to the AI
@@ -1080,8 +1058,8 @@ ${subject.description || ""}`);
       }
       block += "\nIf two choices contradict each other (for example deep focus and extreme bokeh), keep the one that matters most for this picture and drop the other.";
       parts.push(block);
-    } else if (spec.legacyStyle) {
-      parts.push(this._legacyStyleBlock(spec.legacyStyle, format));
+    } else if (subject.kind === "card") {
+      parts.push("LOOK — nothing chosen: pick a medium, lighting and composition that suit the subject.");
     }
 
     // ── 🔞 NSFW (Prompt Builder checkbox) ──
@@ -1094,7 +1072,7 @@ Every character is an adult, clearly 18 or older with an adult face and body. Ne
     }
 
     // ── What every prompt covers ──
-    const isPhoto = look ? PL.isPhotoMedium(look) : /realistic|cinematic|photo/i.test(spec.legacyStyle?.style || "");
+    const isPhoto = look ? PL.isPhotoMedium(look) : false;
     // A card's picture is its portrait, so unless a look picks the framing
     // the face must read clearly; left to itself the model sometimes chose a
     // wide or full-body shot with a tiny face.
@@ -1143,8 +1121,8 @@ ${Array.from({ length: n }, (_, i) => `### TAKE ${i + 1}: <what changed, 2–5 w
   },
 
   // A Style Preset's look as plain cues, minus the SD-era quality filler that
-  // modern models ignore or render oddly. Also seeds the builder's built-in
-  // "style preset" looks.
+  // modern models ignore or render oddly. Seeds the builder's "Style presets"
+  // looks.
   styleCues(style) {
     const filler = /^(masterpiece|best quality|high quality|highly detailed|ultra-detailed|high resolution|8k( resolution)?|trending on artstation|artstation|professional (illustration|quality)|museum quality fine art|masterpiece (anime film still|illustration))$/i;
     return (this.getImageStyleTags(style).suffix || "").split(",").map(t => t.trim()).filter(t => t && !filler.test(t));
@@ -1154,34 +1132,6 @@ ${Array.from({ length: n }, (_, i) => `### TAKE ${i + 1}: <what changed, 2–5 w
     const [w, h] = String(shape).split(":").map(Number);
     if (!(w > 0 && h > 0)) return "square";
     return w === h ? "square" : w > h ? "landscape" : "portrait";
-  },
-
-  // The pre-Look Style Preset and Mood, for when no Look is set. Tag and prose
-  // prompts for a preset with an opening ("… illustration of") still get that
-  // opening and its tags added by generateImage, so the writer starts at the
-  // subject. Fragment prompts carry the style themselves.
-  _legacyStyleBlock({ style = "", mood = "" } = {}, format) {
-    let styleName = "";
-    let cues = [];
-    let prefix = "";
-    if (style === "custom") {
-      styleName = (this.config.get("api.image.customStyleText") || "").trim();
-    } else if (style) {
-      styleName = style === "realistic" ? "Realistic photography" : style.replace(/-/g, " ");
-      prefix = this.getImageStyleTags(style).prefix || "";
-      cues = this.styleCues(style);
-    }
-    const lines = [];
-    if (styleName) {
-      lines.push(`STYLE — "${styleName}". Bias the whole prompt towards it.${cues.length ? ` Its hallmarks: ${cues.join("; ")}.` : ""}`);
-      if (prefix && format !== "fragments") {
-        lines.push(`The app puts "${prefix}" in front of your prompt and adds the style's tags after it, so start directly with the subject in lowercase (e.g. "a young woman with…") and don't repeat the style words.`);
-      }
-    }
-    if (mood) {
-      lines.push(`MOOD — "${mood.replace(/-/g, " ")}": let the lighting, expression and atmosphere carry it.`);
-    }
-    return lines.join("\n") || "LOOK — nothing chosen: pick a medium, lighting and composition that suit the subject.";
   },
 
   async truncateImagePrompt(prompt) {
@@ -1526,102 +1476,6 @@ Describe only what can be seen, plainly and factually, including any nudity. No 
     };
 
     return this._visionTextOrThrow(await this.streamedText(data, "Style extraction", { warnOnTruncation: false }), "Style extraction");
-  },
-
-  // Local image generation via WebUI Forge — called directly from the browser,
-  // bypassing the proxy server (which runs in Docker and can't reach host 127.0.0.1).
-  // Forge's API has CORS open by default when launched with --api.
-  async generateForgeImage(prompt) {
-    const forgeUrl = (this.config.get("api.image.localForge.url") || "http://127.0.0.1:7860").replace(/\/$/, "");
-    const txt2imgUrl = `${forgeUrl}/sdapi/v1/txt2img`;
-
-    // Read steps & cfg_scale from the shared Settings fields (same ones used by cloud API).
-    // Default cfg_scale to 7 — safe for SDXL/SD1.5; FLUX users should set it to 1 via Settings.
-    const settingsSteps   = parseInt(this.config.get("api.image.settings.steps"))   || 20;
-    const settingsCfg     = parseFloat(this.config.get("api.image.settings.cfgScale")) || 1;
-
-    // Resolve width/height from aspect ratio setting
-    const aspectRatio = this.config.get("api.image.aspectRatio") || "3:4";
-    const ratioMap = {
-      "1:1":  { width: 1024, height: 1024 },
-      "9:16": { width: 768,  height: 1344 },
-      "16:9": { width: 1344, height: 768  },
-      "3:4":  { width: 896,  height: 1152 },
-      "4:3":  { width: 1152, height: 896  },
-    };
-    const dims = ratioMap[aspectRatio] || ratioMap["3:4"];
-
-    const forgePayload = {
-      prompt,
-      steps:        settingsSteps,
-      cfg_scale:    settingsCfg,
-      width:        dims.width,
-      height:       dims.height,
-      sampler_name: "Euler",
-      scheduler:    "Simple",
-    };
-    console.log("🔧 Forge payload:", JSON.stringify(forgePayload));
-
-    let response;
-    try {
-      // Direct browser fetch — no proxy, so host-local Forge is reachable
-      response = await fetch(txt2imgUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(forgePayload),
-      });
-    } catch (connErr) {
-      throw new Error(
-        `Cannot connect to Forge at ${forgeUrl}. ` +
-        `Make sure it is running with the --api flag and that no firewall is blocking port 7860. ` +
-        `(${connErr.message})`
-      );
-    }
-
-    if (!response.ok) {
-      let detail = response.statusText;
-      try { const j = await response.json(); detail = j.detail || j.error?.message || detail; } catch (_) {}
-      throw new Error(`Forge returned ${response.status}: ${detail}`);
-    }
-
-    const data = await response.json();
-    const images = data.images;
-    if (!images || images.length === 0) {
-      throw new Error("Forge returned no images in response");
-    }
-
-    // ── DIAGNOSTIC (temporary) ──────────────────────────────────────────────
-    console.group("🔧 Forge response diagnostics");
-    console.log("images array length:", images.length);
-    images.forEach((img, i) => {
-      const preview = typeof img === "string" ? img.slice(0, 80) : img;
-      console.log(`images[${i}] type=${typeof img} length=${typeof img === "string" ? img.length : "N/A"} starts-with:`, preview);
-    });
-    console.groupEnd();
-    // ── END DIAGNOSTIC ───────────────────────────────────────────────────────
-
-    // images[0] is a raw base64 PNG — decode it to a blob URL.
-    // Forge may line-wrap the base64 string at 76 chars (RFC 2045).
-    // atob() throws on any whitespace, so strip it first.
-    const rawImg = images[0];
-    // Handle case where Forge already prefixes with "data:..."
-    if (typeof rawImg === "string" && rawImg.startsWith("data:")) {
-      console.log("🔧 Forge returned a data URI directly — using as-is");
-      // Create blob from it for consistency
-      const res2 = await fetch(rawImg);
-      const blob2 = await res2.blob();
-      return URL.createObjectURL(blob2);
-    }
-    const cleanB64 = rawImg.replace(/\s/g, "");
-    console.log("🔧 cleanB64 length:", cleanB64.length, "first 40 chars:", cleanB64.slice(0, 40));
-    const byteChars = atob(cleanB64);
-    const byteArray = new Uint8Array(byteChars.length);
-    for (let i = 0; i < byteChars.length; i++) byteArray[i] = byteChars.charCodeAt(i);
-    // Detect mime type from PNG/JPEG magic bytes
-    const mimeType = (byteArray[0] === 0xFF && byteArray[1] === 0xD8) ? "image/jpeg" : "image/png";
-    console.log("🔧 Binary size:", byteArray.length, "bytes | detected mime:", mimeType, "| first bytes:", byteArray[0], byteArray[1], byteArray[2], byteArray[3]);
-    const blob = new Blob([byteArray], { type: mimeType });
-    return URL.createObjectURL(blob);
   },
 
   // ── Multi-image combining (Playground's Combine tab) ────────────────────────

@@ -28,7 +28,6 @@ class ImageGenerator {
         customPrompt,
         null,
         cardType,
-        undefined,
         guidance,
       );
       return this.generatedImageUrl;
