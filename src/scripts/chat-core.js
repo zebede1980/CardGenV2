@@ -105,15 +105,50 @@
      * <html> while isActive() is true. iOS Safari pans the page for the
      * keyboard instead of resizing it, so a fixed 100dvh shell loses its
      * header; following the visual viewport keeps it in place.
+     *
+     * Coming back from the background iOS can report a visual viewport of 0
+     * (or a stale pan) and then send no further event, which left the shell
+     * 0px tall: header and tabs hidden, the chat gone, the footer showing,
+     * until the app was closed. So a size that can't be a screen is ignored
+     * (the CSS falls back to 100dvh), and the size is read again whenever the
+     * page comes back or is unlocked, and once more after iOS settles.
      */
+    function viewportBox() {
+        const vv = window.visualViewport;
+        const innerH = window.innerHeight;
+        if (!vv || !(vv.height >= 120) || !(innerH >= 120)) return null;
+        const height = Math.round(Math.min(vv.height, innerH));
+        const top = Math.round(Math.max(0, Math.min(vv.offsetTop || 0, innerH - height)));
+        return { height, top, keyboard: innerH - vv.height > 120 };
+    }
+
+    function onWake(fn) {
+        let timers = [];
+        const again = () => {
+            timers.forEach(clearTimeout);
+            fn();
+            timers = [300, 1000].map((ms) => setTimeout(fn, ms));
+        };
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
+        window.addEventListener('pageshow', again);
+        window.addEventListener('cardgen:unlocked', again);
+        window.addEventListener('resize', fn);
+    }
+
     function trackViewport(prefix, isActive, onChange) {
         const vv = window.visualViewport;
         const sync = () => {
             if (!vv || !isActive()) return;
             const root = document.documentElement.style;
-            root.setProperty(`--${prefix}-vh`, `${Math.round(vv.height)}px`);
-            root.setProperty(`--${prefix}-vtop`, `${Math.round(vv.offsetTop)}px`);
-            document.body.classList.toggle(`${prefix}-kb-open`, window.innerHeight - vv.height > 120);
+            const box = viewportBox();
+            if (box) {
+                root.setProperty(`--${prefix}-vh`, `${box.height}px`);
+                root.setProperty(`--${prefix}-vtop`, `${box.top}px`);
+            } else {
+                root.removeProperty(`--${prefix}-vh`);
+                root.removeProperty(`--${prefix}-vtop`);
+            }
+            document.body.classList.toggle(`${prefix}-kb-open`, !!box?.keyboard);
             onChange?.();
         };
         if (vv) {
@@ -121,10 +156,11 @@
             vv.addEventListener('scroll', sync);
         }
         window.addEventListener('orientationchange', sync);
+        onWake(sync);
         return sync;
     }
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 
-    window.ChatCore = { STALL_MS, readStream, utilityCall, errorText, trackViewport, esc };
+    window.ChatCore = { STALL_MS, readStream, utilityCall, errorText, trackViewport, viewportBox, onWake, esc };
 })();

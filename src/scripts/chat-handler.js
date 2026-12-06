@@ -68,27 +68,18 @@ class RoleplayChatHandler {
     // viewport over it, which pushed a 100dvh shell's header off the top. So
     // mirror visualViewport into CSS variables on <html> (the edit sheet uses
     // them too) and note when the keyboard is up.
+    // ChatCore.trackViewport also ignores the 0px viewport iOS can report on
+    // waking, and reads it again on wake and unlock.
     _trackVisualViewport() {
-        const vv = window.visualViewport;
-        if (!vv) return;
-        const onChange = () => this._syncVisualViewport();
-        vv.addEventListener('resize', onChange);
-        vv.addEventListener('scroll', onChange);
-        window.addEventListener('orientationchange', onChange);
+        this._syncVisualViewport = window.ChatCore.trackViewport(
+            'chat',
+            () => document.body.classList.contains('chat-in-chat'),
+            // Keep the latest message in view as the keyboard opens and the shell shrinks.
+            () => { if (!this.isUserScrolling) requestAnimationFrame(() => this.scrollToBottom(false, true)); },
+        );
     }
 
-    _syncVisualViewport() {
-        const vv = window.visualViewport;
-        if (!vv || !document.body.classList.contains('chat-in-chat')) return;
-        const root = document.documentElement.style;
-        const wasAtBottom = !this.isUserScrolling;
-        root.setProperty('--chat-vh', `${Math.round(vv.height)}px`);
-        root.setProperty('--chat-vtop', `${Math.round(vv.offsetTop)}px`);
-        // A keyboard takes well over 100px; toolbars and zoom don't.
-        document.body.classList.toggle('chat-kb-open', window.innerHeight - vv.height > 120);
-        // Keep the latest message in view as the keyboard opens and the shell shrinks.
-        if (wasAtBottom) requestAnimationFrame(() => this.scrollToBottom(false, true));
-    }
+    _syncVisualViewport() {}
 
     fixLayout() {
         // ↓ jump button: shown whenever the latest text is out of view. During

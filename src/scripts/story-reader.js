@@ -182,14 +182,18 @@
         _followVisualViewport() {
             const vv = window.visualViewport;
             if (!vv) return;
+            // A 0px viewport on waking would lift the bar off the top of the
+            // screen: no lift then, and read it again on wake and unlock.
             const sync = () => {
-                const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+                const ok = vv.height >= 120 && window.innerHeight >= 120;
+                const gap = ok ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
                 this.workspace.style.setProperty('--sw-kb-offset', `${gap}px`);
-                this.workspace.classList.toggle('sw-kb-open', window.innerHeight - vv.height > 120);
+                this.workspace.classList.toggle('sw-kb-open', ok && window.innerHeight - vv.height > 120);
             };
             vv.addEventListener('resize', sync);
             vv.addEventListener('scroll', sync);
             window.addEventListener('orientationchange', sync);
+            if (window.ChatCore) window.ChatCore.onWake(sync);
             sync();
         }
 

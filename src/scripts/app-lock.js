@@ -418,6 +418,8 @@
       SCROLL_EVENTS.forEach((t) => document.removeEventListener(t, blockScroll, NOT_PASSIVE));
       this.pad?.configure({ length: this.pad.length });
       this.waiters.splice(0).forEach((resolve) => resolve());
+      // Screens sized to the visual viewport read it again (chat-core.js).
+      window.dispatchEvent(new Event("cardgen:unlocked"));
     },
 
     whenUnlocked() {

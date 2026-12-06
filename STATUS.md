@@ -1,11 +1,31 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-04 (🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-06 (💬 chat blank after the PIN fixed, not deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 💬 Roleplay Chat blank after the PIN (2026-12-06) — committed, **not deployed**
+
+Joe, on the iPhone: back to an open chat after a while, PIN entered, and the screen was only the footer (API
+Status, Test Connection, API Settings) with the header and tabs gone; only closing the app brought it back.
+- **Cause (reproduced headlessly, not proven on the phone):** the open chat is a fixed shell sized from
+  `visualViewport` (`--chat-vh` / `--chat-vtop`), set only when a visualViewport event fires. A 0px height
+  read while iOS wakes the page, with no event after it, leaves the shell 0px tall: `chat-in-chat` still
+  hides the header and tabs, and the footer shows through. Stubbing a 0px viewport in WebKit gives exactly
+  Joe's screenshot. A keyboard that closed while asleep left it keyboard-sized the same way.
+- **Fix:** Roleplay Chat now uses `ChatCore.trackViewport` (as Messenger does). `viewportBox()` in
+  `chat-core.js` ignores a height under 120 px (the CSS falls back to `100dvh`) and holds the shell on
+  screen; `onWake()` reads the size again on `visibilitychange`, `pageshow`, `resize` and the new
+  `cardgen:unlocked` event (`app-lock.js` `open`), then again at 300 ms and 1 s. Story Writer's bottom bar
+  (`_followVisualViewport`) gets the same guard. `chat-core.js` now loads before `storywriter.js`.
+- **Tested:** `chat-wake.test.js` (new, 35: WebKit 390 / 320 dark; 0px and runaway viewports, keyboard
+  sizes still followed, a stale size fixed by unlock / visibility / pageshow / a late settle, Messenger and
+  Story Writer); 20 of them fail on the old code. reader-lock 157, persona 56, story-setup 44.
+  **Not tested:** what iOS really reports on waking (only the iPhone can say), Messenger's own suite (none).
+- **Deploy:** frontend only.
 
 ## 🖼️ Character Gen's Image section tidied (2026-12-04) — deployed 2026-12-04 (`094455e`, proxy + frontend, `--no-deps`)
 
