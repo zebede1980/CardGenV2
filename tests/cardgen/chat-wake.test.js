@@ -101,10 +101,13 @@ async function run(browser, stack, { width, height, dark }) {
   check(`${tag}: a 0px viewport panned far down is ignored too`, fullScreen(s), JSON.stringify(s));
   await fakeViewport(page, null);
 
-  // A viewport panned past the page is held on screen.
-  await fakeViewport(page, { height: Math.round(height * 0.5), offsetTop: height * 3 });
+  // iOS can pan the visual viewport further than innerHeight - height with
+  // the keyboard up; the shell must follow it, not be capped (that drew it
+  // above the screen with a gap over the keyboard, 2026-12-07).
+  const farPan = height - Math.round(height * 0.5) + 150;
+  await fakeViewport(page, { height: Math.round(height * 0.5), offsetTop: farPan });
   s = await shell(page);
-  check(`${tag}: a pan past the bottom is held on screen`, s.top >= 0 && s.top + s.height <= s.H, JSON.stringify(s));
+  check(`${tag}: a pan further than innerHeight − height is followed, not capped`, s.top === farPan && s.height === Math.round(height * 0.5), JSON.stringify(s));
   await fakeViewport(page, null);
 
   // The keyboard (a real one still works).

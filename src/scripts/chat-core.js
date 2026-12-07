@@ -117,9 +117,14 @@
         const vv = window.visualViewport;
         const innerH = window.innerHeight;
         if (!vv || !(vv.height >= 120) || !(innerH >= 120)) return null;
-        const height = Math.round(Math.min(vv.height, innerH));
-        const top = Math.round(Math.max(0, Math.min(vv.offsetTop || 0, innerH - height)));
-        return { height, top, keyboard: innerH - vv.height > 120 };
+        // offsetTop is taken as reported: with the keyboard up iOS can pan the
+        // visual viewport further than innerHeight - height, and capping it
+        // drew the shell above the screen with a gap over the keyboard.
+        return {
+            height: Math.round(vv.height),
+            top: Math.round(Math.max(0, vv.offsetTop || 0)),
+            keyboard: innerH - vv.height > 120,
+        };
     }
 
     function onWake(fn) {

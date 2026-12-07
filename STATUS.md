@@ -47,6 +47,11 @@ Status, Test Connection, API Settings) with the header and tabs gone; only closi
   sizes still followed, a stale size fixed by unlock / visibility / pageshow / a late settle, Messenger and
   Story Writer); 20 of them fail on the old code. reader-lock 157, persona 56, story-setup 44.
   **Not tested:** what iOS really reports on waking (only the iPhone can say), Messenger's own suite (none).
+- **Regression found by Joe the same day, fixed 2026-12-07 (`chat-core.js?v=20261207-kbpan`), not yet deployed:**
+  tapping the message box in Roleplay Chat (and Messenger) drew the shell too high, with the header off the top
+  and a big gap above the keyboard. `viewportBox()` had also capped `offsetTop` at `innerHeight - height`;
+  iOS pans further than that with the keyboard up. The cap is gone (only the under-120 px guard stays), and
+  the "runaway pan held on screen" check is now "a pan further than that is followed". chat-wake 35.
 - **Deploy:** frontend only.
 
 ## 🖼️ Character Gen's Image section tidied (2026-12-04) — deployed 2026-12-04 (`094455e`, proxy + frontend, `--no-deps`)
