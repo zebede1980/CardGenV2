@@ -1,13 +1,16 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-07 (🖼️ big pictures fit the window on a computer, not deployed; 💬 chat blank after the PIN fixed, not deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-07 (🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
 
-## 🖼️ Big pictures fit the window on a computer (2026-12-07) — committed, **not deployed**
+## 🖼️ Big pictures fit the window on a computer (2026-12-07) — deployed 2026-12-07 (`15cf58a`, frontend only, `--no-deps`)
+
+After deploying: frontend healthy (proxy untouched, up 31 h), the site serves `main.css` and `image-playground.js` at
+`?v=20261207-fitimg` with the 70vh cap. Not yet looked at on the PC.
 
 Joe, on the PC: a large pasted picture in Character Gen or the Playground was drawn at the column's full width, so a
 tall one ran past the bottom of the window. Now, from 769 px wide (`@media (min-width: 769px)` in `main.css`, next to
@@ -23,7 +26,10 @@ and 🔍 sit on the picture. Phones unchanged.
   **Not tested:** Chrome/Edge on the PC itself (WebKit only).
 - **Deploy:** frontend only.
 
-## 💬 Roleplay Chat blank after the PIN (2026-12-06) — committed, **not deployed**
+## 💬 Roleplay Chat blank after the PIN (2026-12-06) — deployed 2026-12-07 (`15cf58a`, frontend only, `--no-deps`)
+
+After deploying: the site serves the four `?v=20261206-wake` scripts with `viewportBox` and `cardgen:unlocked`.
+Not yet tried on the iPhone.
 
 Joe, on the iPhone: back to an open chat after a while, PIN entered, and the screen was only the footer (API
 Status, Test Connection, API Settings) with the header and tabs gone; only closing the app brought it back.
