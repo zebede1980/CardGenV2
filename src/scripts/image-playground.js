@@ -823,7 +823,7 @@ Object.assign(CharacterGeneratorApp.prototype, {
     const preview = document.getElementById("playground-image-preview");
     if (!preview) return;
     preview.style.display = "block";
-    preview.innerHTML = `<img src="${dataUrl}" alt="Playground image" style="width: 100%; display: block;" />`;
+    preview.innerHTML = `<img src="${dataUrl}" alt="Playground image" />`;
 
     const saveRow = document.getElementById("playground-save-row");
     if (saveRow) saveRow.style.display = dataUrl ? "block" : "none";

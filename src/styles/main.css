@@ -2114,6 +2114,30 @@ h6.rcf-heading { font-size: 0.75rem; }
     position: relative;
 }
 
+#playground-image-preview img {
+    display: block;
+    width: 100%;
+}
+
+/* On a computer a tall picture drawn at the column's full width ran past the
+   bottom of the window. Big pictures are shrunk to fit the window with room
+   to spare (smaller ones are left as they are); the Playground's frame hugs
+   the picture so the 🔍 badge stays on its corner. Phones keep full width. */
+@media (min-width: 769px) {
+    #image-content .generated-image,
+    #playground-image-preview img {
+        width: auto;
+        max-width: 100%;
+        max-height: 70vh;
+    }
+
+    #playground-image-preview {
+        width: fit-content;
+        max-width: 100%;
+        margin-inline: auto;
+    }
+}
+
 #image-content .image-container::after,
 #playground-image-preview:has(img)::after {
     content: "🔍";

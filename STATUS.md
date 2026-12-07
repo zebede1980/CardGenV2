@@ -1,11 +1,27 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-06 (💬 chat blank after the PIN fixed, not deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-07 (🖼️ big pictures fit the window on a computer, not deployed; 💬 chat blank after the PIN fixed, not deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🖼️ Big pictures fit the window on a computer (2026-12-07) — committed, **not deployed**
+
+Joe, on the PC: a large pasted picture in Character Gen or the Playground was drawn at the column's full width, so a
+tall one ran past the bottom of the window. Now, from 769 px wide (`@media (min-width: 769px)` in `main.css`, next to
+the 🔍 badge rules), `#image-content .generated-image` and `#playground-image-preview img` are held to **70% of the
+window's height**, shape kept. The Playground's frame (`#playground-image-preview`) hugs the picture, so its border
+and 🔍 sit on the picture. Phones unchanged.
+- **Side effect (Playground, computer only):** a picture smaller than the column is no longer stretched to fill it
+  (its inline `width: 100%` moved into CSS, phones only). Character Gen never stretched.
+- Paint an area's stage and Extend's frame size themselves (already capped) and are untouched.
+- **Tested:** `image-fit.test.js` (new, 50: WebKit 1280×800, 1920×1080 dark, 1024×640, 390×844; tall, wide and small
+  pictures in both places; whole picture on screen at once; shape kept; frame hugs; phone width unchanged); 18 fail on
+  the old code. playground 72, paint 44, portrait-playground 39, lightbox 28, image-section 71.
+  **Not tested:** Chrome/Edge on the PC itself (WebKit only).
+- **Deploy:** frontend only.
 
 ## 💬 Roleplay Chat blank after the PIN (2026-12-06) — committed, **not deployed**
 
