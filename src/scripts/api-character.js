@@ -10,8 +10,10 @@
 // web-search) and AI Revise, which returns the full card as JSON. GLM 5.3 always
 // reasons and the reasoning counts against this: on 2026-10-15 one card used
 // ~24,500 characters of reasoning plus a ~10,000-character card, close to the
-// old 8192. It is only a ceiling, so the headroom costs nothing unless used.
-const MAIN_CARD_MAX_TOKENS = 16384;
+// old 8192. On 2026-12-14 DeepSeek V4 Pro used up 16384 the same way. It is
+// only a ceiling, so the headroom costs nothing unless used; the proxy lowers it
+// for a model that can't write that much.
+const MAIN_CARD_MAX_TOKENS = 32768;
 
 // ── Card tags ────────────────────────────────────────────────────────────────
 // The tags generateTags picks from, by group, with how many of each a card
@@ -340,11 +342,10 @@ Object.assign(APIHandler.prototype, {
     const text = (output || "").trim();
     const model = this.config.get("api.text.model") || "The model";
 
-    if (text.length >= 50 && (/^#/m.test(text) || text.length > 600)) {
-      this.noteFinishReason(finishReason, "The character card");
-      return output;
-    }
     this.lastFinishReason = finishReason || null;
+    // The first message comes last, so a cut-off card has half of one or none.
+    if (text && finishReason === "length") throw this._cutOffError("The character card", { reasoningChars });
+    if (text.length >= 50 && (/^#/m.test(text) || text.length > 600)) return output;
 
     if (!text && finishReason === "length" && reasoningChars > 0) {
       throw new Error(
@@ -361,6 +362,15 @@ Object.assign(APIHandler.prototype, {
     }
     // Short and with no card headings: almost always a refusal. Show it.
     throw new Error(`${model} didn't write a card. It said: "${text.slice(0, 300)}"`);
+  },
+
+  /** For a whole-card reply that stopped at the token limit: never use half of one. */
+  _cutOffError(what, { reasoningChars = 0 } = {}) {
+    const model = this.config.get("api.text.model") || "The model";
+    const why = reasoningChars > 0
+      ? `${model} spent ${reasoningChars.toLocaleString("en-GB")} characters thinking before and while writing it. `
+      : "";
+    return new Error(`${what} hit the token limit and was cut off, so it wasn't used. ${why}Try again, or switch to a different model.`);
   },
 
   // Silent (non-streaming) character generation for batch use
@@ -1102,6 +1112,8 @@ ${lorebookContent}`;
       console.log("Sending revision request with data size:", JSON.stringify(data).length);
       const output = await this.streamedText(data, "Card revision");
       console.log("Revision stream complete. Output length:", output?.length);
+      // parseJsonFromModelOutput would close the open string and pass half a card off as whole.
+      if (this.lastFinishReason === "length") throw this._cutOffError("The revision", this.lastStreamStats || {});
       const parsed = this.parseJsonFromModelOutput(output);
       console.log("Successfully parsed JSON output");
       return {
@@ -1156,7 +1168,9 @@ ${lorebookContent}`;
       max_tokens: MAIN_CARD_MAX_TOKENS,
       stream: true,
     };
-    const parsed = this.parseJsonFromModelOutput(await this.streamedText(data, "Persona revision"));
+    const output = await this.streamedText(data, "Persona revision");
+    if (this.lastFinishReason === "length") throw this._cutOffError("The revision", this.lastStreamStats || {});
+    const parsed = this.parseJsonFromModelOutput(output);
     const name = String(parsed.name || current.name || "Unnamed Persona").trim();
     const ownName = (s) => String(s || "").replace(/\{\{\s*(?:char|user)\s*\}\}/gi, name);
     return {

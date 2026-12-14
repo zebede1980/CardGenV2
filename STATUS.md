@@ -1,11 +1,39 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-07 (🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-14 (✂️ cards cut off at the token limit: thinking turned off, **not deployed yet**; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## ✂️ Cards cut off at the token limit (2026-12-14) — committed, not deployed
+
+Two group cards in a row (`deepseek/deepseek-v4-pro-0813`, server runs) stopped at `max_tokens` with no first
+message, and the run dressed them up as finished cards anyway.
+- **Cause: nano-gpt's default changed, not our code** (the proxy had been up since 13 Dec). Up to 21:30 on 13 Dec every
+  DeepSeek job logged 0 characters of reasoning; from 11:35 on 14 Dec, 9,900–17,400 on short prompts. A group card went
+  from 45 s to 371 s and 304 s. We never said whether to think. Why it changed isn't known (a different host behind
+  nano-gpt, perhaps). For the cards themselves the thinking is inferred: server runs didn't log it.
+- **The proxy now says** (`postTextUpstream` / `defaultReasoningEffort` in `server.js`): `reasoning_effort: "none"` if
+  nano-gpt's catalogue (`TEXT_CATALOG_URL`, public, cached 6 h) lists it for the model, else `"low"`, else nothing.
+  Covers every text call through the proxy (cards, finishing fields, tags, image prompts). Left alone: calls with a
+  picture, an effort the caller sent, model ids with `thinking` or `:reasoning-effort/…`, any other provider. A 400/422
+  about the setting is retried once without it. GLM 5.3 can't be turned off, so it gets `low`, which
+  `llm_service.py`'s notes (2026-10-12) say is already its default; not compared here.
+- `MAIN_CARD_MAX_TOKENS` 16384 → 32768; the proxy lowers `max_tokens` to the model's own maximum and half its context
+  (85 of nano-gpt's 610 models cap output below 32768).
+- **A cut-off card or revision is an error now**, not a card (`_cutOffError` in `api-character.js`): nothing saved, the
+  message says how much thinking there was. Revise used to close the open JSON string and save the half.
+- **Server runs log each text call** (`[runs] run … Character card: N chars, reasoning M chars, finish …`), also kept in
+  the run file as `calls`.
+- **Tested:** runs 103 (20 new), phase0 54 (4 new), runs-page 81, persona 56, landing 46, home-browse 145, playground 72,
+  image-section 71, gen4-steer 19, image-jobs 14, parser; the catalogue code against nano-gpt's live list. Joe made a card with the
+  model typed as `…-0813:reasoning-effort/none`, the same setting by suffix: worked. **Not tested:** a real card
+  through the new code.
+- **Not changed:** the Python backend's own calls. Where it asks for reasoning it names an effort; where it doesn't
+  (`request_reasoning` false), DeepSeek now thinks by default there too: slower and dearer, but under a 32768 cap.
+- **Deploy:** proxy + frontend (`api-character.js` is a shared script).
 
 ## 🖼️ Big pictures fit the window on a computer (2026-12-07) — deployed 2026-12-07 (`15cf58a`, frontend only, `--no-deps`)
 
@@ -1830,8 +1858,8 @@ Character Gen (`character-generator.js`, `api-character.js`, `main.js`):
   reachable, not that the key works.
 - `express-rate-limit` warns `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` because `trust proxy` is off
   behind NPM, so the auth rate limiter can't tell clients apart by IP.
-- Main-card `max_tokens` is 16384 (`MAIN_CARD_MAX_TOKENS`). It's untested whether nano-gpt accepts
-  that for GLM 5.3; if a card errors on limits, look there first.
+- Main-card `max_tokens` is 32768 (`MAIN_CARD_MAX_TOKENS`), lowered by the proxy to what nano-gpt's
+  catalogue says the model can write. If a card errors on limits, look there first.
 
 ## Things that bite
 

@@ -293,6 +293,76 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await api("POST", "/api/card-runs", { key: "k19c", kind: "revise", settings: config, spec: { instruction: "No card." } }, token, PAGE);
   check("a revise run with no card is refused", r.status === 400);
 
+  // 20. A reply cut off at the token limit is never used as a card (DeepSeek, 2026-12-14).
+  await clearHistory();
+  const CARD = model.replies.card;
+  model.replies.card = CARD.slice(0, CARD.indexOf("# First Message"));
+  model.finish.card = "length";
+  model.reasoning.card = "Hmm. ".repeat(400);
+  finCalls = model.count("finishing");
+  r = await begin({ key: "k20", spec: spec() });
+  done = await settled(r.json.id);
+  check("cut off: the run fails and says why", done.status === "error" && /hit the token limit and was cut off/.test(done.error) && /2,000 characters thinking/.test(done.error), done.error);
+  check("cut off: nothing is dressed up or saved", model.count("finishing") === finCalls && history().length === 0, `${model.count("finishing") - finCalls}/${history().length}`);
+  const file20 = JSON.parse(fs.readFileSync(path.join(stack.dataDir, "users", String(userId), "runs", `${done.id}.json`), "utf8"));
+  check("cut off: the run file records the call", file20.calls.length === 1 && file20.calls[0].label === "Character card" && file20.calls[0].reasoningChars === 2000 && file20.calls[0].finishReason === "length", JSON.stringify(file20.calls));
+  check("cut off: so does the log", stack.proxyLogs.join("").includes(`[runs] run ${done.id} Character card: `) && /reasoning 2000 chars, finish length/.test(stack.proxyLogs.join("")));
+  model.replies.card = CARD;
+  delete model.finish.card;
+  delete model.reasoning.card;
+  r = await api("POST", `/api/card-runs/${done.id}/resume`, { settings: config }, token);
+  done = await settled(done.id);
+  check("cut off: Resume writes the card again", done.status === "done" && !!done.card.firstMessage, `${done.status} ${done.error}`);
+  const REVISE = model.replies.revise;
+  model.replies.revise = REVISE.slice(0, REVISE.indexOf("the storm has passed"));
+  model.finish.revise = "length";
+  let saved = history().length;
+  r = await api("POST", "/api/card-runs", { key: "k20r", kind: "revise", settings: config, spec: { card: done.card, instruction: "Warmer.", pov: "third" } }, token, PAGE);
+  done = await settled(r.json.id);
+  check("cut off: half a revision isn't passed off as a whole one", done.status === "error" && /The revision hit the token limit/.test(done.error) && history().length === saved, `${done.status} ${done.error}`);
+  model.replies.revise = REVISE;
+  delete model.finish.revise;
+
+  // 21. The proxy says whether to think, from the provider's catalogue.
+  const textUrl = config.api.text.baseUrl;
+  const ask = async (name, extra = {}, url = textUrl) => {
+    const res = await api("POST", "/api/text/chat/completions", { model: name, messages: [{ role: "user", content: "Hello" }], max_tokens: 32768, stream: false, ...extra }, token, { "x-api-key": "fake-key", "x-api-url": url });
+    return { res, sent: model.calls[model.calls.length - 1].body };
+  };
+  let a21 = await ask("vendor/can-stop");
+  check("thinking is turned off where the model allows it", a21.sent.reasoning_effort === "none" && a21.sent.max_tokens === 32768, JSON.stringify(a21.sent));
+  a21 = await ask("vendor/always-thinks");
+  check("a model that always thinks is asked for its least", a21.sent.reasoning_effort === "low");
+  a21 = await ask("old-vendor/always-thinks");
+  check("an older vendor prefix still finds the model", a21.sent.reasoning_effort === "low");
+  a21 = await ask("fake-model");
+  check("a model with no listed efforts is sent nothing new", !("reasoning_effort" in a21.sent) && a21.sent.max_tokens === 32768);
+  a21 = await ask("vendor/unknown");
+  check("so is a model that isn't in the catalogue", !("reasoning_effort" in a21.sent));
+  a21 = await ask("vendor/can-stop:thinking");
+  check("a :thinking model is left to think", !("reasoning_effort" in a21.sent));
+  a21 = await ask("vendor/can-stop:reasoning-effort/high");
+  check("an effort in the model name is left alone", !("reasoning_effort" in a21.sent));
+  a21 = await ask("vendor/can-stop", { reasoning_effort: "high" });
+  check("an effort the caller asked for wins", a21.sent.reasoning_effort === "high");
+  a21 = await ask("vendor/can-stop", { messages: [{ role: "user", content: [{ type: "text", text: "Hi" }, { type: "image_url", image_url: { url: PNG } }] }] });
+  check("a call about a picture is left alone", !("reasoning_effort" in a21.sent));
+  a21 = await ask("vendor/can-stop", {}, textUrl.replace("127.0.0.1", "localhost"));
+  check("another provider's host is left alone", a21.res.status === 200 && !("reasoning_effort" in a21.sent), a21.res.text);
+  a21 = await ask("vendor/small");
+  check("max_tokens is held to what the model can write", a21.sent.max_tokens === 8192, a21.sent.max_tokens);
+  a21 = await ask("vendor/small-context");
+  check("and to half its context", a21.sent.max_tokens === 16384, a21.sent.max_tokens);
+  model.refuseEffort = true;
+  const before21 = model.calls.length;
+  a21 = await ask("vendor/can-stop");
+  check("a host that refuses the setting is asked again without it", a21.res.status === 200 && model.calls.length === before21 + 2 && !("reasoning_effort" in a21.sent), a21.res.text);
+  model.refuseEffort = false;
+  const thinker = { ...config, api: { ...config.api, text: { ...config.api.text, model: "vendor/can-stop" } } };
+  r = await begin({ key: "k21", spec: spec(), settings: thinker });
+  done = await settled(r.json.id);
+  check("a server run's card and finishing calls say it too", done.status === "done" && model.calls.slice(-2).every((c) => c.body.reasoning_effort === "none"), JSON.stringify(model.calls.slice(-2).map((c) => [c.kind, c.body.reasoning_effort])));
+
   // 12. The proxy image must copy every prompt file the host loads.
   const { SHARED_SCRIPTS } = require(path.join(repo, "proxy", "runs", "prompt-host.js"));
   const dockerfile = fs.readFileSync(path.join(repo, "Dockerfile.proxy"), "utf8");

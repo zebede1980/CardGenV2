@@ -139,13 +139,14 @@ function register(app, deps) {
   const say = (run, text) => { run.log.push(text); };
 
   /** One text call for a run: retried once if it fails before any text arrives. */
-  async function callText(run, body, { onContent } = {}) {
+  async function callText(run, body, { label, onContent } = {}) {
     const live = run._live;
     const text = live.settings?.api?.text || {};
     let lastError;
     for (let attempt = 1; attempt <= LIMITS.TEXT_ATTEMPTS; attempt++) {
       if (live.abort.signal.aborted) throw new Error(STOPPED);
       let received = false;
+      const startedAt = Date.now();
       try {
         const result = await callTextUpstream({
           apiUrl: text.baseUrl,
@@ -155,6 +156,18 @@ function register(app, deps) {
           onContent: (delta) => { received = true; if (onContent) onContent(delta); },
         });
         if (result.usage) run.usage.push(result.usage);
+        const call = {
+          label: label || "Text call",
+          chars: result.content.length,
+          reasoningChars: result.reasoningChars || 0,
+          finishReason: result.finishReason,
+          seconds: Math.round((Date.now() - startedAt) / 1000),
+        };
+        (run.calls ||= []).push(call); // kept in the run file: a rebuild wipes the log
+        console.log(
+          `[runs] run ${run.id} ${call.label}: ${call.chars} chars, reasoning ${call.reasoningChars} chars, ` +
+          `finish ${call.finishReason || "?"} (${call.seconds}s)`,
+        );
         return result;
       } catch (error) {
         if (live.abort.signal.aborted || error.name === "AbortError") throw new Error(STOPPED);
@@ -589,6 +602,7 @@ function register(app, deps) {
       text: "",
       log: [],
       usage: [],
+      calls: [],
       card: null,
       historyId: null,
       error: null,

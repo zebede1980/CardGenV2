@@ -247,6 +247,28 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   check("clean reload: the open card is back, nothing recovered", (await nameOnScreen(page)) === "Someone Else" && (await marker(page)) === null &&
     !(await page.evaluate(() => [...document.querySelectorAll(".notification")].some((el) => /Recovered/.test(el.textContent)))), await nameOnScreen(page));
 
+  // B8b. A card cut off at the token limit: said on screen, nothing saved, and the next one works.
+  {
+    const page = await open();
+    const before = history().length, finishing = model.count("finishing");
+    const CARD = model.replies.card;
+    model.replies.card = CARD.slice(0, CARD.indexOf("# First Message"));
+    model.finish.card = "length";
+    await startGenerate(page);
+    await page.waitForFunction(() => /hit the token limit and was cut off/.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {});
+    check("cut-off card: the page says so", await page.evaluate(() => /hit the token limit and was cut off/.test(document.body.innerText)));
+    await idle(page);
+    check("cut-off card: nothing saved, no finishing call", history().length === before && model.count("finishing") === finishing, `${history().length - before}/${model.count("finishing") - finishing}`);
+    check("cut-off card: the concept is still there", await page.evaluate(() => document.getElementById("character-concept").value === "a lighthouse keeper"));
+    model.replies.card = CARD;
+    delete model.finish.card;
+    await startGenerate(page);
+    await until(() => history().length === before + 1, { what: "the next card saved" });
+    await idle(page);
+    check("cut-off card: generating again works", (await nameOnScreen(page)) === "Mira Okafor", await nameOnScreen(page));
+    await page.close();
+  }
+
   // B9. Layout: no sideways scroll at 390 and 320.
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });

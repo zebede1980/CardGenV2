@@ -27,7 +27,7 @@ The same two variables run the rest:
 | File | Browser? | What it covers |
 |---|---|---|
 | `parser.test.js` | no | the card parser |
-| `runs.test.js` | no | the run engine through the real proxy: a whole card with nobody watching, stop, resume, a proxy restart mid-run, errors, limits |
+| `runs.test.js` | no | the run engine through the real proxy: a whole card with nobody watching, stop, resume, a proxy restart mid-run, errors, limits; a reply cut off at the token limit; `reasoning_effort` and `max_tokens` set from the provider's model catalogue |
 | `phase0.test.js` | WebKit | History drafts, recovery after a discarded tab, streamed single calls (setting off) |
 | `landing.test.js` | WebKit | a picture nobody collected is saved to History with its card: page gone, collected in time, confirmed, landed on request, two tabs; and a replaced page: the open card back (unsaved text too), its pictures offered to pick (finished, still drawing, Compare Models), closed early → History, another card's → History |
 | `playground.test.js` | WebKit | Image Playground: every picture kept in Recent for 3 days (also when the tab closes mid-draw), expiry and the count cap, other users refused; prompt history in the presets dropdowns; Library's Saved/Recent views, 💾 Keep, 🗑️; 2 per model; tool tabs above the drop zone; 🔍 Describe; 🎭 New character from the working image |

@@ -182,6 +182,9 @@ function startModel() {
     holds: {},
     failNext: {},         // kind -> status code to fail the next call with
     failAll: {},          // kind -> status code to fail every call with, until removed
+    finish: {},           // kind -> finish_reason to end with instead of "stop", until removed
+    reasoning: {},        // kind -> hidden reasoning streamed before the reply, until removed
+    refuseEffort: false,  // true: a 400 for any request that sends reasoning_effort
     failBody: {},         // kind -> error body (object) to send instead of the default, until removed
     imageDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   };
@@ -218,11 +221,22 @@ function startModel() {
     }
     if (req.method !== "POST" || !/chat\/completions$/.test(req.url)) {
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ data: [{ id: "fake-model" }] }));
+      return res.end(JSON.stringify({ data: [
+        { id: "fake-model" },
+        { id: "vendor/can-stop", reasoning: { supported_efforts: ["none", "low", "high"] }, max_output_tokens: 384000, context_length: 1048576 },
+        { id: "vendor/can-stop:thinking", reasoning: { supported_efforts: ["none", "low", "high"] } },
+        { id: "vendor/always-thinks", reasoning: { supported_efforts: ["low", "high"] } },
+        { id: "vendor/small", max_output_tokens: 8192, context_length: 32768 },
+        { id: "vendor/small-context", context_length: 32768 },
+      ] }));
     }
     const body = JSON.parse((await readBody(req)).toString() || "{}");
     const kind = replyKind(body);
     control.calls.push({ kind, stream: !!body.stream, body, at: Date.now() });
+    if (control.refuseEffort && body.reasoning_effort !== undefined) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: { message: "reasoning_effort is not supported" } }));
+    }
     if (control.failNext[kind] || control.failAll[kind]) {
       const status = control.failNext[kind] || control.failAll[kind];
       delete control.failNext[kind];
@@ -234,9 +248,10 @@ function startModel() {
     const text = typeof reply === "function" ? reply(body) : reply;
     if (!body.stream) {
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }], usage: { total_tokens: 10 } }));
+      return res.end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: control.finish[kind] || "stop" }], usage: { total_tokens: 10 } }));
     }
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+    if (control.reasoning[kind]) res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { reasoning: control.reasoning[kind] } }] })}\n\n`);
     const chunks = text.match(new RegExp(`[\\s\\S]{1,${control.chunkSize}}`, "g")) || [""];
     let aborted = false;
     req.on("close", () => { aborted = true; });
@@ -252,7 +267,7 @@ function startModel() {
       res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: chunks[i] } }] })}\n\n`);
       await sleep(control.chunkDelayMs);
     }
-    res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`);
+    res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: control.finish[kind] || "stop" }] })}\n\n`);
     res.write("data: [DONE]\n\n");
     res.end();
   });
@@ -455,6 +470,7 @@ async function start({ repo, stageDir, quiet = true, env = {} }) {
         JWT_SECRET: "test-secret",
         INTERNAL_API_SECRET: "test-internal",
         FRONTEND_URL: url,
+        TEXT_CATALOG_URL: `http://127.0.0.1:${model.port}/v1/models?detailed=true`,
         IMAGE_CATALOG_URL: `http://127.0.0.1:${model.port}/api/models`,
         COMFYUI_URL: "",
         COMFYUI_API_KEY: "",

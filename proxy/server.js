@@ -3379,6 +3379,122 @@ function buildTextUpstreamRequest(apiUrl, body) {
   return { url, additionalHeaders, requestBody };
 }
 
+// ── What a text model can do (nano-gpt's catalogue) ──────────────────────────
+// Left to itself, nano-gpt picks whether a model thinks before it answers, and
+// that default can change overnight: on 2026-12-14 deepseek-v4-pro-0813 went
+// from no thinking to enough of it to use up a whole card's max_tokens. So we
+// always say, using what the catalogue lists for the model. Only for calls to
+// the host the catalogue came from; any other provider is left alone.
+const TEXT_CATALOG_URL = process.env.TEXT_CATALOG_URL || "https://nano-gpt.com/api/v1/models?detailed=true";
+const TEXT_CATALOG_HOST = new URL(TEXT_CATALOG_URL).host;
+const TEXT_CATALOG_TTL_MS = 6 * 60 * 60 * 1000;
+const TEXT_CATALOG_RETRY_MS = 5 * 60 * 1000;
+const textCatalog = { models: null, nextFetchAt: 0, loading: null };
+
+function loadTextCatalog() {
+  textCatalog.loading ||= (async () => {
+    try {
+      const response = await fetch(TEXT_CATALOG_URL, { timeout: 8000 });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const models = new Map();
+      for (const m of (await response.json())?.data || []) {
+        if (!m?.id) continue;
+        const entry = {
+          efforts: m.reasoning?.supported_efforts || m.reasoning_efforts || [],
+          maxOutput: m.max_output_tokens || Infinity,
+          context: m.context_length || Infinity,
+        };
+        models.set(m.id, entry);
+        // Saved settings can hold an older vendor prefix (zai-org/ for z-ai/).
+        const bareName = m.id.split("/").pop();
+        if (!models.has(bareName)) models.set(bareName, entry);
+      }
+      textCatalog.models = models;
+      textCatalog.nextFetchAt = Date.now() + TEXT_CATALOG_TTL_MS;
+    } catch (err) {
+      console.warn("Text model catalogue fetch failed:", err.message);
+      textCatalog.nextFetchAt = Date.now() + TEXT_CATALOG_RETRY_MS;
+    } finally {
+      textCatalog.loading = null;
+    }
+  })();
+  return textCatalog.loading;
+}
+
+/** The catalogue's entry for a model, or null. Only the very first load is waited for. */
+async function textModelInfo(apiUrl, model) {
+  let host = "";
+  try { host = new URL(apiUrl).host; } catch (_) { /* not a URL: the call itself will say so */ }
+  if (host !== TEXT_CATALOG_HOST || !model) return null;
+  if (Date.now() >= textCatalog.nextFetchAt) {
+    const loading = loadTextCatalog();
+    if (!textCatalog.models) await loading;
+  } else if (textCatalog.loading && !textCatalog.models) {
+    await textCatalog.loading;
+  }
+  const id = String(model);
+  return textCatalog.models?.get(id) || textCatalog.models?.get(id.split("/").pop()) || null;
+}
+
+/**
+ * The reasoning_effort to add to a request that doesn't state one: off where
+ * the model allows it, else its lowest setting. Null leaves the request alone:
+ * a model id that already says (":thinking", ":reasoning-effort/…"), or a call
+ * about a picture (the vision models worked as they were).
+ */
+function defaultReasoningEffort(info, requestBody) {
+  if (!info || requestBody.reasoning_effort !== undefined) return null;
+  if (/thinking|:reasoning-effort/i.test(requestBody.model)) return null;
+  const hasPicture = (requestBody.messages || []).some(
+    (m) => Array.isArray(m.content) && m.content.some((part) => part?.type === "image_url"),
+  );
+  if (hasPicture) return null;
+  return ["none", "low"].find((effort) => info.efforts.includes(effort)) || null;
+}
+
+/**
+ * Send a text request upstream: Bearer auth, then X-API-Key on a 401. Resolves
+ * { response, errorText }, with errorText set only when the provider refused.
+ */
+async function postTextUpstream({ apiUrl, apiKey, url, additionalHeaders, requestBody, signal }) {
+  const info = await textModelInfo(apiUrl, requestBody.model);
+  const body = { ...requestBody };
+  if (info) {
+    // max_tokens is a ceiling, but a model with a smaller one can refuse it.
+    // Half the context leaves the other half for the prompt.
+    body.max_tokens = Math.min(body.max_tokens, info.maxOutput, Math.floor(info.context / 2));
+  }
+  const effort = defaultReasoningEffort(info, requestBody);
+  if (effort) body.reasoning_effort = effort;
+
+  const send = async (payload) => {
+    const post = (auth) => fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth, ...additionalHeaders },
+      body: JSON.stringify(payload),
+      signal,
+      timeout: TEXT_UPSTREAM_TIMEOUT_MS,
+    });
+    const response = await post({ Authorization: `Bearer ${apiKey}` });
+    if (response.status !== 401) return response;
+    console.log("Bearer auth failed, trying X-API-Key...");
+    return post({ "X-API-Key": apiKey });
+  };
+
+  let response = await send(body);
+  if (response.ok) return { response };
+  let errorText = await response.text().catch(() => "");
+  // The catalogue said the model takes this setting and the host disagreed.
+  if (effort && [400, 422].includes(response.status) && /reasoning|effort|thinking/i.test(errorText)) {
+    console.warn(`${body.model} refused reasoning_effort "${effort}"; sending without it:`, errorText.slice(0, 200));
+    delete body.reasoning_effort;
+    response = await send(body);
+    if (response.ok) return { response };
+    errorText = await response.text().catch(() => "");
+  }
+  return { response, errorText };
+}
+
 /**
  * Call the text model with nobody on the other end of a socket: for
  * generations the proxy runs itself (proxy/runs/card-runs.js). Resolves
@@ -3391,22 +3507,8 @@ async function callTextUpstream({ apiUrl, apiKey, body, signal, onContent, onRea
   if (!apiKey) throw new Error("API key is required. Please configure your API settings.");
   if (!apiUrl) throw new Error("API URL is required. Please configure your API Base URL in settings.");
   const { url, additionalHeaders, requestBody } = buildTextUpstreamRequest(apiUrl, body);
-  const fetchOpts = {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, ...additionalHeaders },
-    body: JSON.stringify(requestBody),
-    signal,
-    timeout: TEXT_UPSTREAM_TIMEOUT_MS,
-  };
-  let response = await fetch(url, fetchOpts);
-  if (response.status === 401) {
-    response = await fetch(url, {
-      ...fetchOpts,
-      headers: { "Content-Type": "application/json", "X-API-Key": apiKey, ...additionalHeaders },
-    });
-  }
+  const { response, errorText: details } = await postTextUpstream({ apiUrl, apiKey, url, additionalHeaders, requestBody, signal });
   if (!response.ok) {
-    const details = await response.text().catch(() => "");
     console.error("Text API error (server run):", response.status, details.slice(0, 300));
     const error = new Error(`API Error: ${response.status} ${upstreamErrorDetail(response.status, response.statusText, details)}`.trim());
     error.status = response.status;
@@ -3522,39 +3624,11 @@ app.post("/api/text/chat/completions", requireAuth, async (req, res) => {
     };
     res.on("close", onClientClose);
 
-    const fetchOpts = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-        ...additionalHeaders,
-      },
-      body: JSON.stringify(requestBody),
-      signal: upstreamAbort.signal,
-      // Bound the wait on a hung provider. Streaming replies can legitimately
-      // take minutes, so this is generous; every other upstream fetch in this
-      // file already sets one.
-      timeout: TEXT_UPSTREAM_TIMEOUT_MS,
-    };
-
-    // Try Bearer auth first (most common)
-    let response = await fetch(fullTextUrl, fetchOpts);
-
-    // If Bearer fails with 401, try X-API-Key
-    if (response.status === 401) {
-      console.log("Bearer auth failed, trying X-API-Key...");
-      response = await fetch(fullTextUrl, {
-        ...fetchOpts,
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": apiKey,
-          ...additionalHeaders,
-        },
-      });
-    }
+    const { response, errorText } = await postTextUpstream({
+      apiUrl, apiKey, url: fullTextUrl, additionalHeaders, requestBody, signal: upstreamAbort.signal,
+    });
 
     if (!response.ok) {
-      const errorText = await response.text();
       console.error("Text API error:", response.status, errorText);
       const detail = upstreamErrorDetail(response.status, response.statusText, errorText);
       if (job) {
@@ -6368,6 +6442,7 @@ require("./runs/tag-runs").register(app, {
 // ─────────────────────────────────────────────────────────────────────────────
 
 app.listen(PORT, () => {
+  loadTextCatalog(); // so the first card doesn't wait for it
   console.log(`🚀 Proxy server running on http://localhost:${PORT}`);
   console.log(`📡 Ready to proxy requests to configured APIs`);
   console.log(`🔑 API URLs will be provided via request headers`);
