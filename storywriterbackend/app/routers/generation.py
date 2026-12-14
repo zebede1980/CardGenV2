@@ -7,13 +7,39 @@ import re
 from app.database import get_db
 from app.models import Story, StorySegment, Settings, SteeringInstruction, User
 from app.schemas import GenerateRequest, StorySegmentOut, ImagePromptRequest
-from app.services.llm_service import LLMService, UTILITY_TEMPERATURE
+from app.services.gen_stream import SSE_PING, close_open_think, next_or_ping
+from app.services.llm_service import (LLMService, UTILITY_TEMPERATURE, needs_prose, prose_after_reasoning, strip_think,
+                                      with_think_tags)
 from app.services.context_manager import ContextManager
 from app.services.story_autowriter import active_run, name_story_task
 from app.routers.auth import get_current_user
 from app.services import push
 
 router = APIRouter(prefix="/generate", tags=["generation"])
+
+CONTINUE_INSTRUCTION = "Now write the next part of the story itself, prose only."
+
+# Keeps a part's task alive once the browser's stream, its only other holder, is gone.
+_PART_TASKS = set()
+
+
+async def _prose_only(chunks, parts: list):
+    """Collect every chunk in `parts`, yielding only what follows the <think> block."""
+    started = False
+    async for chunk in chunks:
+        parts.append(chunk)
+        if not started:
+            raw = "".join(parts).lstrip()
+            if raw.startswith("<think>"):
+                chunk = raw.partition("</think>")[2].lstrip()
+            elif "<think>".startswith(raw):
+                continue  # nothing yet, or possibly the start of the tag
+            else:
+                chunk = raw
+            if not chunk:
+                continue
+            started = True
+        yield chunk
 
 
 def _trim_to_sentence(text: str) -> str:
@@ -105,6 +131,7 @@ async def generate_story_chunk(req: GenerateRequest, db: Session = Depends(get_d
 
     model_name = getattr(settings, 'model', 'unknown')
     user_id = current_user.id
+    top_p = settings.top_p
     story_title = story.title or "Story Writer"
 
     def notify(text: str = "", failed: bool = False):
@@ -123,12 +150,20 @@ async def generate_story_chunk(req: GenerateRequest, db: Session = Depends(get_d
 
         async def read_llm():
             try:
-                async for chunk in llm.generate(messages, stream=True, top_p=settings.top_p):
-                    content_parts.append(chunk)
+                stream = llm.generate(messages, stream=True, top_p=top_p, request_reasoning=True, yield_reasoning=True)
+                async for chunk in _prose_only(with_think_tags(stream), content_parts):
                     queue.put_nowait(chunk)
-                queue.put_nowait(None)  # EOF
-                
-                full_content = "".join(content_parts)
+
+                # Reasoning but no story after it: ask for the part on its own.
+                raw = close_open_think("".join(content_parts))
+                if needs_prose(raw):
+                    async for chunk in prose_after_reasoning(llm, messages, raw, CONTINUE_INSTRUCTION, top_p=top_p):
+                        raw += chunk
+                        queue.put_nowait(chunk)
+
+                full_content = strip_think(raw)
+                if not full_content:
+                    raise RuntimeError("The model sent back no story text. Try Continue again.")
                 if llm.finish_reason == "length":
                     trimmed = _trim_to_sentence(full_content)
                     if trimmed != full_content:
@@ -170,17 +205,22 @@ async def generate_story_chunk(req: GenerateRequest, db: Session = Depends(get_d
             except Exception as e:
                 queue.put_nowait(e)
                 notify(failed=True)
+            finally:
+                await llm.close()
 
         read_task = asyncio.create_task(read_llm())
+        _PART_TASKS.add(read_task)
+        read_task.add_done_callback(_PART_TASKS.discard)
 
         try:
             # Emit api_log with request details before generation starts
             yield f"data: {json.dumps({'type': 'api_log', 'log': {'id': log_id, 'endpoint': 'Story Generation', 'request': {'model': model_name, 'messages': messages}}})}\n\n"
 
             while True:
-                chunk = await queue.get()
-                if chunk is None:
-                    continue  # Wait for the next event or exception
+                chunk = await next_or_ping(queue)
+                if chunk is SSE_PING:
+                    yield ": ping\n\n"  # iOS drops a response that is silent for 60 s
+                    continue
                 if isinstance(chunk, Exception):
                     raise chunk
                 if isinstance(chunk, dict):
@@ -199,9 +239,7 @@ async def generate_story_chunk(req: GenerateRequest, db: Session = Depends(get_d
                 yield f"data: {json.dumps({'type': 'chunk', 'content': chunk})}\n\n"
         except Exception as e:
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-        finally:
-            await llm.close()
-    
+
     return StreamingResponse(stream_generator(), media_type="text/event-stream")
 
 @router.post("/summarize")

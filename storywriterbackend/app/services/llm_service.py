@@ -3,6 +3,7 @@ import json
 import re
 from typing import AsyncGenerator, Optional
 from app.models import Settings
+from app.services.text_catalog import quiet_effort
 
 # Temperature for non-creative utility calls: summarisation, memory/fact
 # extraction, speaker routing and image-prompt writing. These are structured
@@ -32,6 +33,10 @@ _TOKEN_CEILING_ERROR_RE = re.compile(
 
 def _rejects_token_ceiling(status_code: int, body: str) -> bool:
     return status_code in (400, 422) and bool(_TOKEN_CEILING_ERROR_RE.search(body or ""))
+
+
+def _rejects_effort(status_code: int, body: str) -> bool:
+    return status_code in (400, 422) and bool(re.search(r"reasoning|effort|thinking", body or "", re.IGNORECASE))
 
 
 def supports_reasoning_flag(api_base_url: str) -> bool:
@@ -156,7 +161,10 @@ class LLMService:
 
     async def generate(self, messages: list, stream: bool = False, max_tokens: int = None, temperature: float = None, repetition_penalty: float = None, top_p: float = None, request_reasoning: bool = False, yield_reasoning: bool = False, presence_penalty: float = None, frequency_penalty: float = None, reasoning_effort: str = None) -> AsyncGenerator[str, None]:
         """request_reasoning: ask the provider to switch on the model's native
-        reasoning (only sent to REASONING_FLAG_HOSTS).
+        reasoning (only sent to REASONING_FLAG_HOSTS). Without it nano-gpt is
+        told not to think, or as little as the model allows: left unsaid, its
+        default applies, and that changed under us on 2026-12-14 (DeepSeek went
+        from no thinking to thousands of characters on every call).
         yield_reasoning: stream that reasoning back as ReasoningChunk items
         instead of discarding it (streaming only).
         presence_penalty / frequency_penalty: the OpenAI-style penalties, sent
@@ -204,6 +212,21 @@ class LLMService:
                 payload["reasoning_effort"] = reasoning_effort if reasoning_effort in ("low", "medium", "high") else "high"
             else:
                 payload["reasoning"] = {"enabled": True}
+        elif not request_reasoning:
+            effort = await quiet_effort(self.api_base_url, self.model)
+            if effort:
+                payload["reasoning_effort"] = effort
+
+        def drop_refused(status_code: int, body: str) -> bool:
+            """Remove the optional setting this host refused; True = ask again."""
+            if not request_reasoning and "reasoning_effort" in payload and _rejects_effort(status_code, body):
+                del payload["reasoning_effort"]
+                return True
+            if "max_tokens" in payload and _rejects_token_ceiling(status_code, body):
+                del payload["max_tokens"]
+                return True
+            return False
+
         if stream:
             # NOTE: Do NOT add stream_options here. It is an OpenAI-specific
             # extension that many compatible APIs (Nano-GPT, GLM, etc.) do not
@@ -211,12 +234,11 @@ class LLMService:
             # error mid-stream. Usage is read opportunistically below.
             self.finish_reason = None
             self.last_usage = None
-            for attempt in range(2):
+            while True:
                 async with self.client.stream("POST", url, headers=headers, json=payload) as response:
                     if response.status_code >= 400:
                         body = (await response.aread()).decode(errors="replace")
-                        if attempt == 0 and _rejects_token_ceiling(response.status_code, body):
-                            payload.pop("max_tokens")
+                        if drop_refused(response.status_code, body):
                             continue
                         response.raise_for_status()
                     async for chunk in self._read_stream(response, yield_reasoning):
@@ -224,8 +246,7 @@ class LLMService:
                     return
         else:
             response = await self.client.post(url, headers=headers, json=payload)
-            if _rejects_token_ceiling(response.status_code, response.text):
-                payload.pop("max_tokens")
+            while response.status_code >= 400 and drop_refused(response.status_code, response.text):
                 response = await self.client.post(url, headers=headers, json=payload)
             response.raise_for_status()
             data = response.json()

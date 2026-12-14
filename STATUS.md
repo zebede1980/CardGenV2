@@ -1,11 +1,32 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-14 (✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-14 (🧠 backend thinking set on purpose, **not deployed yet**; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🧠 Thinking set on purpose in the Python backend (2026-12-14) — committed, not deployed
+
+The other half of the fix below. nano-gpt's default flipped to thinking, and backend calls that didn't say either way
+took whatever the default was. Now every call to nano-gpt says (`generate` in `llm_service.py`):
+- **Unchanged, thinks:** Roleplay Chat, Messenger, Adventure, auto-written stories (outline, chapters), and the other calls
+  that already asked for it (Adventure's journal, openings and so on).
+- **Story Writer's Continue now thinks** (effort `high`, as auto-written chapters). It never asked before. The reasoning
+  is thrown away, not shown or stored; reasoning with no story after it is asked once more for the story; nothing
+  at all is an error instead of an empty part. Expect a longer wait before the first words.
+- **Everything else is told not to:** summaries, memory facts, speaker choice, titles, chapter notes, scene-picture prompts,
+  Impersonate, Adventure's choices retry. Also a chat whose thinking is switched off in its settings.
+  `none` if the model's catalogue entry lists it, else `low`, else nothing (`services/text_catalog.py`, the same rule as
+  `defaultReasoningEffort` in `server.js`: **keep the two in step**). A host that refuses it is asked again without.
+- **Continue sends `: ping` every 15 s**, so iOS doesn't drop a silent response at 60 s while the model thinks.
+- **Fixed on the way:** Continue's model connection was closed when its stream was, so a part was lost if the proxy went away
+  mid-part (reproduced on a real server). A locked phone was probably safe, because the proxy doesn't pass a browser's drop on.
+- **Tested:** backend 145 (28 new in `test_thinking.py`; 16 fail on the old code), a real uvicorn server with the connection
+  dropped mid-part, the rule against nano-gpt's live catalogue. **Not tested:** a real model (how long Continue now thinks,
+  whether it reads better), the iPhone.
+- **Deploy:** storywriterbackend only (`--no-deps`). Restarting it interrupts replies and stories being written.
 
 ## ✂️ Cards cut off at the token limit (2026-12-14) — deployed 2026-12-14 (`9b15aa1`, proxy + frontend, `--no-deps`)
 
@@ -34,8 +55,7 @@ message, and the run dressed them up as finished cards anyway.
   image-section 71, gen4-steer 19, image-jobs 14, parser; the catalogue code against nano-gpt's live list. Joe made a card with the
   model typed as `…-0813:reasoning-effort/none`, the same setting by suffix: worked. **Not tested:** a real card
   through the new code.
-- **Not changed:** the Python backend's own calls. Where it asks for reasoning it names an effort; where it doesn't
-  (`request_reasoning` false), DeepSeek now thinks by default there too: slower and dearer, but under a 32768 cap.
+- The Python backend's own calls: see the section above.
 - **Deploy:** proxy + frontend (`api-character.js` is a shared script).
 
 ## 🖼️ Big pictures fit the window on a computer (2026-12-07) — deployed 2026-12-07 (`15cf58a`, frontend only, `--no-deps`)
