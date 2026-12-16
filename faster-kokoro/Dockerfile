@@ -17,7 +17,10 @@ RUN apt-get update \
 # CPU-only torch. Vocos needs torchaudio, and a plain pip install of it pulls
 # a CUDA torch (+6 GB of NVIDIA libraries), so both come from the CPU index
 # and a constraints file holds them there for everything installed after.
-RUN pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu \
+# Versions pinned to the image that was benchmarked: torch 2.16 dropped
+# torch.jit.script, which spaCy's curated-transformers still calls at import,
+# so an unpinned rebuild fails at `spacy download` (found 2026-12-16).
+RUN pip install torch==2.15.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cpu \
  && pip freeze | grep -E '^(torch|torchaudio)==' > /constraints.txt \
  && cat /constraints.txt
 
