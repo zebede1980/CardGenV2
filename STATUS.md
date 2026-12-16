@@ -1,11 +1,50 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-14 (🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-16 (🧪 SenseNova U1.6 tested on the PC, not in the app; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🧪 SenseNova U1.6 tested on the PC (2026-12-16) — not in the app
+
+SenseTime's 8B "MoT" image model (generates, edits, combines up to 5 pictures; **Apache-2.0**). Core nodes in
+ComfyUI 0.46+ (the PC is on master `893424f1`, v0.48.0-30). Files on the PC, SHA-256 checked:
+`checkpoints/sensenova_u1.6_8b_mot_int8_convrot` (17.6 GB, one file: model, text side and VAE) and
+`loras/sensenova_u1.6_8b_mot_8step_lora_bf16` (815 MB), from `Comfy-Org/SenseNova-U1`. Not downloaded: the
+optional Qwen 3.5 9B prompt enhancer (the app writes its own prompts).
+- **Graph** (Comfy's `image_sensenova_u16_t2i` / `_image_edit` templates, plain path: no enhancer, no self-correction
+  loop): `CheckpointLoaderSimple` → `LoraLoaderModelOnly` (turbo) → `CLIPTextEncode` ×2 → `KSampler` 8 steps,
+  CFG 1, euler/simple on `EmptyHiDreamO1LatentImage` (pixel space) → `VAEDecode`. Edits: `HiDreamO1ReferenceImages`
+  (`images.image_1…`) → `SenseNovaConditioning` (task `image`) → KSampler, latent at the first picture's size
+  (template scales it to 4 MP). Quality mode without the LoRA: 50 steps, CFG 4. Harness and sheets were in the
+  session's scratchpad (`buildSenseNova` there); nothing in `server.js` yet.
+- **Speed on the 4080 Super, warm:** ~1 s at 1 MP, 2.4 s at 2 MP, **5–6 s at its native 4 MP**; edits ~4 s at
+  1 MP, 11–30 s at 4 MP; first load 15 s. Quality mode 25–27 s at 2 MP. It fits: ~2.5 GB VRAM free while loaded.
+  (MOSS: 11 s at 1 MP; Qwen Lightning 3 s; H3 ~38 s.) A few runs spiked to 40–60 s while another model was swapped
+  out.
+- **Text-to-image vs MOSS** (5 prompts, 2 seeds): **lettering perfect** on the 3-board signpost (as MOSS); a
+  two-person café scene excellent; photos natural. Weaker at following detail: the anime knight's armour came
+  out silver instead of white-and-gold, one sword floated, a tattoo sleeve went on the wrong arm, a neon sign
+  was gibberish. NSFW: draws nudity without covering up, but smoothed skin and dropped freckles (MOSS kept them).
+- **Edits: the best local model tried.** Sunglasses + neon colour, a new angle ("from the side, pouring a
+  drink": kept scar, undercut, tattoos, bar; MOSS changed her outfit and room), night, an outfit swap (Qwen left
+  armour on the legs), photo → anime (kept tattoos, scar and undercut; MOSS faded the tattoos and lost the scar and undercut), and a **2-picture combine** (woman
+  from one picture beside the knight from another, both kept) all came out right. Weak: anime → photo stays
+  semi-CG, and Joe's mistletoe picture barely changed (Qwen the same; MOSS went fully photo but lost the scene).
+  1 MP edits were about as good as 4 MP.
+- **Not tested:** through the proxy or the app, the iPhone, the self-correction loop and prompt enhancer,
+  3+ picture combines, Reimagine, prompts written by the app's prompt writer for it.
+- **To add it:** a `local/sensenova-u16` entry + builder in `server.js` (generate at 2–4 MP, edits at 1 MP,
+  combine on, `maxMegapixels` above the 2 MP default since 4 MP is its trained size and only takes 6 s).
+
+**MOSS edits "returning a totally different picture" (Joe, 2026-12-16): not reproduced.** Joe's failed edits were
+Playground edits on 11 and 13 Dec (Recent shows `tool: edit`, and their source pictures were uploaded to the PC,
+so the picture was sent). The PC then ran ComfyUI **v0.47.2** (checked out 4 Dec); it moved to master on 14 Dec.
+On the current ComfyUI, three of Joe's own failed edits (same source, same wording) and six of mine came back as
+proper edits. The MOSS edit node and the proxy's graph are unchanged since October. Likely the old ComfyUI build;
+the exact cause was not found. To confirm: Joe retries one in the app.
 
 ## 🧠 Thinking set on purpose in the Python backend (2026-12-14) — deployed 2026-12-14 (`8a779f6`, storywriterbackend only, `--no-deps`)
 
