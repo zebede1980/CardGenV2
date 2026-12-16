@@ -4012,6 +4012,17 @@ const LOCAL_COMFY_MODELS = {
     maxReferences: 4,
     buildGraph: buildMinimaxH3ImageGraph,
   },
+  // SenseNova U1.6: one 8B checkpoint, 8 steps with its turbo LoRA, no CFG;
+  // generates, edits and combines (see buildSenseNovaGraph).
+  "local/sensenova-u16": {
+    name: "SenseNova U1.6",
+    capabilities: { generate: true, edit: true, combine: true },
+    // Fixed by the turbo LoRA, which was distilled to 8.
+    steps: { default: 8, min: 8, max: 8 },
+    // SenseNova's docs: up to 5 pictures, 1-4 is the useful range.
+    maxReferences: 4,
+    buildGraph: buildSenseNovaGraph,
+  },
   "local/illustrious-xl": {
     name: "Illustrious XL",
     capabilities: { generate: true, edit: false },
@@ -4805,6 +4816,57 @@ function buildMinimaxH3ImageGraph({ prompt, seed, steps, width, height, sourceIm
       graph[4].inputs[`images.image_${i + 1}`] = output;
     });
   }
+  return graph;
+}
+
+// SenseNova U1.6 (SenseTime, Apache-2.0), from Comfy's image_sensenova_u16_t2i
+// and _image_edit templates, minus their prompt-enhancer branch and their
+// self-correction loop (generate, look, redraw, up to 5 passes: the docs say it
+// is for text-heavy layouts and off for portraits). One int8 checkpoint holds
+// the model, its text side and its VAE; it draws in pixel space. 8 steps at
+// CFG 1 with the turbo LoRA. An edit attaches the pictures as references and
+// SenseNova Conditioning ("image" task) encodes them with the prompt; the
+// result takes the first picture's size.
+// Measured on the PC (2026-12-16, warm): ~1 s at 1 MP, 2.4 s at 2 MP, 6 s at
+// its trained 4 MP; edits ~4 s at 1 MP. Its edits were the best of any local
+// model tried (likeness, tattoos and setting kept; a 2-picture combine right)
+// and plain one-line instructions were enough, so no edit caption. Lettering
+// was perfect; it follows small details of a long prompt less well than MOSS.
+const SENSENOVA = {
+  checkpoint: "sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+  lora: "sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+};
+
+function buildSenseNovaGraph({ prompt, seed, steps, width, height, sourceImages }) {
+  const editing = sourceImages?.length > 0;
+  const graph = {
+    1: { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: SENSENOVA.checkpoint } },
+    2: { class_type: "LoraLoaderModelOnly", inputs: { model: ["1", 0], lora_name: SENSENOVA.lora, strength_model: 1.0 } },
+    4: { class_type: "CLIPTextEncode", inputs: { clip: ["1", 1], text: editing ? nameReferencesAs(prompt, "plain") : prompt } },
+    5: { class_type: "CLIPTextEncode", inputs: { clip: ["1", 1], text: "" } },
+    6: { class_type: "EmptyHiDreamO1LatentImage", inputs: { width, height, batch_size: 1 } },
+    7: {
+      class_type: "KSampler",
+      inputs: {
+        model: ["2", 0], positive: ["4", 0], negative: ["5", 0], latent_image: ["6", 0],
+        seed, steps, cfg: 1.0, sampler_name: "euler", scheduler: "simple", denoise: 1.0,
+      },
+    },
+    8: { class_type: "VAEDecode", inputs: { samples: ["7", 0], vae: ["1", 2] } },
+    [LOCAL_COMFY_OUTPUT_NODE]: { class_type: "SaveImage", inputs: { images: ["8", 0], filename_prefix: "cardgen/sensenova" } },
+  };
+  if (!editing) return graph;
+  const refs = addLocalComfyReferences(graph, sourceImages);
+  graph[9] = { class_type: "HiDreamO1ReferenceImages", inputs: { positive: ["4", 0], negative: ["5", 0] } };
+  refs.forEach((ref, i) => { graph[9].inputs[`images.image_${i + 1}`] = ref; });
+  graph[10] = {
+    class_type: "SenseNovaConditioning",
+    inputs: { clip: ["1", 1], conditioning: ["9", 0], negative: ["9", 1], task: "image", max_tokens: 1024 },
+  };
+  graph[11] = { class_type: "GetImageSize", inputs: { image: refs[0] } };
+  graph[6].inputs = { width: ["11", 0], height: ["11", 1], batch_size: 1 };
+  // Output 1 of SenseNova Conditioning is the generated text; 2 is the negative.
+  Object.assign(graph[7].inputs, { positive: ["10", 0], negative: ["10", 2] });
   return graph;
 }
 

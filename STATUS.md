@@ -1,13 +1,30 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-16 (🧪 SenseNova U1.6 tested on the PC, not in the app; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-16 (🧪 SenseNova U1.6 added as `local/sensenova-u16`, committed, not deployed; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
 
-## 🧪 SenseNova U1.6 tested on the PC (2026-12-16) — not in the app
+## 🧪 SenseNova U1.6 (`local/sensenova-u16`) (2026-12-16) — committed, **not deployed**
+
+**In the proxy:** `buildSenseNovaGraph` + a `LOCAL_COMFY_MODELS` entry in `server.js` (generate, edit, combine up to
+4 pictures; steps fixed at 8). Sizes follow the usual local rules: new pictures capped at the 2 MP default
+(`COMFYUI_MAX_MEGAPIXELS`), edits at 1 MP (`COMFYUI_EDIT_MEGAPIXELS`), so not its trained 4 MP: 2 MP looked as good
+and keeps the phone's downloads smaller. Edits go as typed (no edit caption; `needsEditCaption` unchanged).
+`image-model-caps.js` guesses its ticks for a hand-added entry (`?v=20261216-sensenova`).
+- **Tested:** the proxy's own builder, sliced out of `server.js`, against the PC's ComfyUI: 2 MP and 1 MP generations,
+  an edit (4.6 s), a 2-picture combine (5.1 s; this seed half-hid the woman behind the knight, the earlier seed was
+  right). image-jobs 14, paint 44, extend 65, runs 103. **Not tested:** through the deployed proxy, the browser, the
+  iPhone, Reimagine (goes the "reference" route, as an edit), Messenger photos (still Qwen Lightning).
+- **Flaky test, not caused by this:** `runs.test.js` "cut off: the run file records the call" failed 2 of 4 runs with
+  this change and 0 of 1 without; it reads the run file as soon as the API says the run settled, and the file can
+  land a moment later. Untouched here.
+- **Deploy:** proxy + frontend (`image-model-caps.js` is a shared script). **To finish (Joe):** Settings → Image
+  API → Fetch models, add `local/sensenova-u16`, tick "Natural-language prompts".
+
+### The test before it was added
 
 SenseTime's 8B "MoT" image model (generates, edits, combines up to 5 pictures; **Apache-2.0**). Core nodes in
 ComfyUI 0.46+ (the PC is on master `893424f1`, v0.48.0-30). Files on the PC, SHA-256 checked:
@@ -36,10 +53,10 @@ optional Qwen 3.5 9B prompt enhancer (the app writes its own prompts).
   1 MP edits were about as good as 4 MP.
 - **Not tested:** through the proxy or the app, the iPhone, the self-correction loop and prompt enhancer,
   3+ picture combines, Reimagine, prompts written by the app's prompt writer for it.
-- **To add it:** a `local/sensenova-u16` entry + builder in `server.js` (generate at 2–4 MP, edits at 1 MP,
-  combine on, `maxMegapixels` above the 2 MP default since 4 MP is its trained size and only takes 6 s).
 
-**MOSS edits "returning a totally different picture" (Joe, 2026-12-16): not reproduced.** Joe's failed edits were
+## MOSS edits "returning a totally different picture" (2026-12-16) — not reproduced
+
+Joe's failed edits were
 Playground edits on 11 and 13 Dec (Recent shows `tool: edit`, and their source pictures were uploaded to the PC,
 so the picture was sent). The PC then ran ComfyUI **v0.47.2** (checked out 4 Dec); it moved to master on 14 Dec.
 On the current ComfyUI, three of Joe's own failed edits (same source, same wording) and six of mine came back as
