@@ -22,17 +22,6 @@ const SEEDREAM_RATIO_MAP = {
   "4:3": { width: 3072, height: 2048 },
 };
 
-// BFL's "i2i" system prompt for the FLUX.3 Klein prompt upsampler, verbatim
-// from black-forest-labs/flux-3-image-klein-pup's system_prompts.json
-// (Apache-2.0). See writeEditCaption.
-const KLEIN_EDIT_CAPTION_SYSTEM_PROMPT = `You are the prompt upsampler of an image-editing model. You see the reference image(s), attached in order (the first image, the second image, ...), and the user's short request. Expand it into ONE detailed, self-contained instruction: the caption the editing model receives together with the same images. Output only the instruction as one continuous English prose block, with no greetings, explanations, Markdown, JSON, coordinates, ids or angle-bracket tokens. Read a vague or conversational request as the most plausible edit of the supplied images.
-
-Pick the voice by task shape. When one reference stays and gets bounded changes, write an imperative editing instruction on it ("Remove the ...", "Change the ... to ...", "Zoom in on ..."); a whole-image transformation opens with its scope ("Convert the entire image into ...", "Apply a ... filter over the entire scene", "Horizontally flip the entire image so that ...", "Shift the camera viewpoint to ...", then where the major elements should now be). When the references are drawn into a newly composed frame (combining subjects, a new scene, a garment, object or style donor), write a generation request ("Create a photograph of ...", "Create an anime-style illustration of ...", "Generate a new image featuring ...") that says what to take from each image, by ordinal, and what is newly generated.
-
-Keep every explicit edit, constraint, count, position, style cue and piece of wording, and decide what is left open as one concrete plan. Ground everything in what is actually visible: identify each referent unambiguously by its real appearance, never mention content that is not there, and use every image the user attached. State every end state concretely (which color, how large, which pose, which material) and give new content enough appearance to be generated. Cover the knock-on effects of the change (shadows, reflections, occlusion, perspective, scale, lighting) and say what fills a removed region. A zoom-in names what stays in frame and which neighbors are cropped out; an outpainting continues the scene in the same medium. Describe the change, not the whole scene, and close an editing instruction with one compact clause naming what stays unchanged; transferred people keep their identity, face and accessories unless asked otherwise. Transcribe on-image text verbatim in its original language inside double quotes, with line breaks as \\n, and match the original font, size and color when replacing it. Name recognizable public figures, brands and landmarks you can see. Directions are frame-relative; use no evaluative or quality words. Typical length is 50 to 150 words.
-
-Output only the instruction.`;
-
 // A refusal instead of an edit caption: an apology or "I can't…" opening, or a
 // short reply that mentions a policy. A real caption is 50–150 words of
 // instruction ("Change the…", "Create a photograph of…").
@@ -493,7 +482,7 @@ Object.assign(APIHandler.prototype, {
 
     const editModel = model || this.config.get("api.image.editModel") || "flux-2-pro-image-to-image";
     if (!captioned && this.needsEditCaption(editModel)) {
-      trimmedInstruction = await this._editCaptionOrInstruction([imageBase64], trimmedInstruction, editModel);
+      trimmedInstruction = await this._editCaptionOrInstruction([imageBase64], trimmedInstruction);
     }
 
     const data = {
@@ -627,39 +616,26 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     return prompt;
   },
 
-  // ── Edit captions (FLUX.3 Klein, MiniMax H3-Image) ───────────────────────
-  // Klein reads its prompt as a full caption: BFL's own card says a one-line
-  // edit like "make it blue" reframes the whole shot. BFL ships a prompt
-  // "upsampler" for this and says any LLM can stand in for it with its system
-  // prompt, so the vision model looks at the picture(s) and expands the
-  // instruction first, as the upsampler would. Streams and is resumable, like
+  // ── Edit captions (MiniMax H3-Image) ─────────────────────────────────────
+  // H3-Image reads its prompt as a full caption. Given a one-liner it redraws
+  // the character more generic (cat ears and a ponytail lost, tested
+  // 2026-11-13); given a caption that names what to keep, not. So the vision
+  // model looks at the picture(s) and expands the instruction first, with
+  // MiniMax's own expander prompt. Streams and is resumable, like
   // writeReimaginePrompt.
-  // H3-Image is the same, with MiniMax's expander prompt: given a one-liner it
-  // redraws the character more generic (cat ears and a ponytail lost, tested
-  // 2026-11-13); given the expander's caption, which names what to keep, not.
   needsEditCaption(model) {
-    return /^local\/(flux3-klein|minimax-h3-image)/.test(model || "");
+    return /^local\/minimax-h3-image/.test(model || "");
   },
 
-  async writeEditCaption({ images, instruction, model: imageModel = "", onStream = null }) {
+  async writeEditCaption({ images, instruction, onStream = null }) {
     const model = this.config.get("api.text.visionModel") || this.config.get("api.text.model");
     if (!model) throw new Error("No vision model or text model configured to write the edit caption");
-    const h3 = /^local\/minimax-h3-image/.test(imageModel);
-    const messages = h3 ? await this._h3EditCaptionMessages(images, instruction) : [
-      { role: "system", content: KLEIN_EDIT_CAPTION_SYSTEM_PROMPT },
-      {
-        role: "user",
-        content: [
-          ...images.map((url) => ({ type: "image_url", image_url: { url } })),
-          { type: "text", text: `Reference images follow in order (the first image, the second image, ...).\nUser request: ${instruction}\nOutput the caption.` },
-        ],
-      },
-    ];
+    const messages = await this._h3EditCaptionMessages(images, instruction);
     const data = {
       model,
       messages,
       // H3's expander may think out loud before its JSON.
-      max_tokens: h3 ? 8192 : 4096,
+      max_tokens: 8192,
       temperature: 0.2,
       stream: true,
       resumable: true,
@@ -667,7 +643,7 @@ Describe only what can be seen. No character names, no headings, lists or quotat
     };
     const response = await this.makeRequest("/api/text/chat/completions", data, false, true);
     const raw = await this.handleStreamResponse(response, onStream || (() => {}));
-    const caption = h3 ? parseH3EditCaption(raw) : this._cleanWrittenPrompt(raw);
+    const caption = parseH3EditCaption(raw);
     if (!caption) throw new Error("The vision model returned an empty edit caption — try again");
     if (this.lastFinishReason === "length") throw new Error("The edit caption was cut off before the model finished — try again");
     console.log("Edit caption:", caption);
@@ -691,14 +667,13 @@ Describe only what can be seen. No character names, no headings, lists or quotat
   },
 
   // The caption, or the user's own instruction when the vision model refuses
-  // or fails: Klein still edits well from a one-liner (tested 2026-10-26), so
-  // a cloud model's content policy shouldn't block a local edit. A ■ Stop
-  // pressed meanwhile still stops it.
-  async _editCaptionOrInstruction(images, instruction, model) {
+  // or fails: a one-liner still gets an edit, so a cloud model's content policy
+  // shouldn't block a local one. A ■ Stop pressed meanwhile still stops it.
+  async _editCaptionOrInstruction(images, instruction) {
     const stopSerial = this.stopSerial;
     let caption = "";
     try {
-      caption = await this.writeEditCaption({ images, instruction, model });
+      caption = await this.writeEditCaption({ images, instruction });
     } catch (error) {
       if (this.stopSerial !== stopSerial) throw error;
       console.warn("Edit caption failed, sending the instruction as typed:", error.message);
@@ -715,7 +690,7 @@ Describe only what can be seen. No character names, no headings, lists or quotat
   // How a model takes part in Reimagine:
   //  "local"     — Qwen-Image 2.1 on the local GPU: the proxy's two-stage
   //                reimagine workflow, with a likeness setting
-  //  "reference" — any other edit model (hosted, or local MOSS / FIBO): the
+  //  "reference" — any other edit model (hosted, or local MOSS): the
   //                picture plus the written prompt, as an ordinary edit
   //  "words"     — a text-to-image model: the written prompt alone
   reimagineRoute(model) {
@@ -1495,7 +1470,7 @@ Describe only what can be seen, plainly and factually, including any nudity. No 
     const combineModel = model || this.config.get("api.image.combineModel") || "";
     if (!combineModel) throw new Error("Choose a model that supports combining multiple images first.");
     if (this.needsEditCaption(combineModel)) {
-      trimmedInstruction = await this._editCaptionOrInstruction(images, trimmedInstruction, combineModel);
+      trimmedInstruction = await this._editCaptionOrInstruction(images, trimmedInstruction);
     }
 
     const apiKey = this.config.get("api.image.apiKey");

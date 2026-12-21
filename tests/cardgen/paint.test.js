@@ -67,9 +67,9 @@ const nodes = (graph, type) => Object.values(graph).filter((n) => n.class_type =
   check("the mask is grown and softened before pasting", !!node(g, "GrowMask") && !!node(g, "ImageBlur") && g[paste.inputs.mask[0]].class_type === "ImageToMask");
   check("the instruction goes to the model as typed", node(g, "TextEncodeQwenImage21").inputs.prompt.includes("make the shirt yellow"));
 
-  r = await api("POST", "/api/image/generations", { model: "local/fibo-2", prompt: "x", image: SRC, inpaint: { mask: SRC } }, token);
+  r = await api("POST", "/api/image/generations", { model: "local/moss-image", prompt: "x", image: SRC, inpaint: { mask: SRC } }, token);
   g = lastGraph();
-  check("any local edit model can paint an area (FIBO)", r.status === 200 && !!node(g, "TextEncodeFibo2") && g[g[56].inputs.images[0]].class_type === "ImageCompositeMasked", r.text);
+  check("any local edit model can paint an area (MOSS)", r.status === 200 && !!node(g, "TextEncodeMOSSImageEdit") && g[g[56].inputs.images[0]].class_type === "ImageCompositeMasked", r.text);
 
   const sent = comfy.state.prompts.length;
   const imagesBefore = model.count("image");
@@ -78,6 +78,9 @@ const nodes = (graph, type) => Object.values(graph).filter((n) => n.class_type =
   check("a hosted model is refused before any paid call", r.status === 400 && model.count("image") === imagesBefore, r.text);
   r = await api("POST", "/api/image/generations", { model: "local/z-image-turbo", prompt: "x", image: SRC, inpaint: { mask: SRC } }, token);
   check("a model that can't edit is refused", r.status === 400 && /can't edit/.test(r.text), r.text);
+  r = await api("POST", "/api/image/generations", { model: "local/removed", prompt: "x", image: SRC }, token,
+    { "X-API-Key": "fake-image-key", "X-API-URL": stack.modelUrl });
+  check("a local model that no longer exists is refused, never sent to the hosted provider", r.status === 400 && /isn't available/.test(r.text) && model.count("image") === imagesBefore, r.text);
   r = await paint({ inpaint: { mask: "not a picture" } });
   check("a bad mask is refused", r.status === 400, r.text);
   r = await paint({ inpaint: {} });

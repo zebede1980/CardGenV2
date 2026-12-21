@@ -1,11 +1,25 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-16 (🧪 SenseNova U1.6 added as `local/sensenova-u16`, deployed; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-21 (🧹 FIBO 2.0 and FLUX.3 Klein removed, **not deployed**; 🧪 SenseNova U1.6 added as `local/sensenova-u16`, deployed; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
+
+## 🧹 FIBO 2.0 and FLUX.3 Klein removed (2026-12-21) — committed, not pushed or deployed
+
+Neither model's main files are on the PC any more, so both entries could only fail. Gone: their `LOCAL_COMFY_MODELS`
+entries and graph builders, Klein's edit-caption prompt (`writeEditCaption` now serves H3-Image only) and their
+default ticks. To bring one back, see the commit before this one and the two sections further down.
+- **Unknown `local/…` models are now refused** by the proxy (400, "isn't available on the local GPU"). Before, an id
+  it didn't know, such as a removed model still in saved settings, went to the hosted provider with its prompt and
+  pictures. Checked in `paint.test.js`.
+- **To finish (Joe):** after deploying (proxy + frontend), take `local/fibo-2` out of Settings → Image API if it's
+  still listed, and pick another model anywhere it was the default.
+- **PC clean-up the same day:** the three rejected Qwen LoRAs, `illustriousXL_v01` and the Forge-only models were
+  deleted, so Roleplay Chat's Forge scene pictures won't work without a new Forge model. `qwen3vl_4b_int8_convrot`
+  now has no user here.
 
 ## 🧪 SenseNova U1.6 (`local/sensenova-u16`) (2026-12-16) — deployed 2026-12-16 (`202c3c8`, proxy + frontend, `--no-deps`)
 
@@ -379,7 +393,7 @@ type the change as usual, **✨ Edit the painted area**. Only the painted part c
 - **How:** the edit model edits the whole picture as normal, then the proxy pastes it over the original through the
   mask, grown 12 px and softened (`addPaintPasteBack` in `server.js`: `LoadImageMask` → scaled to the original's own
   size → `ThresholdMask` → `GrowMask` → `ImageBlur` → `ImageCompositeMasked`). Works on **any local edit model** (Qwen,
-  Lightning, FIBO, Klein, H3, MOSS); a hosted model is refused (the page disables the button and says so). The mask is
+  Lightning, H3, MOSS, SenseNova); a hosted model is refused (the page disables the button and says so). The mask is
   `inpaint: { mask }` on an ordinary `editImage` request, kept in Recent as an edit.
 - **Page** (`image-playground.js` "Paint an area"): a canvas over the picture at its natural size (capped 1536 px),
   strokes in one colour shown half see-through; the mask is white where painted. The paint area stays hidden until
@@ -676,8 +690,8 @@ remembered on reload, 1 per model and plain counts unchanged. Not tried on the i
 ## Local model survey (2026-11-22): Ideogram 4 parked
 
 Joe dropped `local/flux3-klein` from his model list (results consistently a bit off). Its DiT file and the
-unused NoobAI-XL checkpoint were then deleted from the PC, so `local/flux3-klein` (still in
-`LOCAL_COMFY_MODELS`) now fails in ComfyUI if picked; its text encoder and VAE stay (FIBO 2.0 uses them). A survey of ComfyUI's
+unused NoobAI-XL checkpoint were then deleted from the PC, so `local/flux3-klein`
+stopped working (its code was removed 2026-12-21). A survey of ComfyUI's
 local image templates found nothing clearly better than what's installed. **Ideogram 4.0** (Comfy-Org/Ideogram-4,
 int8, Ideogram non-commercial licence) was started and **parked before testing**: it runs two 9.6 GB DiTs per
 step (conditional + unconditional guider, won't both fit in 16 GB), has a built-in NSFW safety filter,
@@ -1350,8 +1364,8 @@ folder). The LoRAs mostly lost to plain Qwen-Image 2.1, which is what got built:
 - **LoRAs tried and not built:** akhaliq's Multiple-Angles v2 (grey studio backgrounds, tiny
   full-body figures; worse than a plain prompt); ausboss's Consistency LoRA (face change 6.5% →
   1.9% on a restyle, but its card says it blocks pose changes); BFS head swap (plain Qwen swaps
-  heads convincingly; the LoRA matches the source's light and head turn a little better). All
-  four files are in `models\loras`; `qwen21_multiple_angles_v2_1500` can be deleted.
+  heads convincingly; the LoRA matches the source's light and head turn a little better). Those
+  three files were deleted from the PC 2026-12-21; the outfit-swap LoRA is in use and stays.
 - **Parked:** Krea-2 Identity Edit V2 needs the third-party `comfyui-krea2edit` node pack.
 - **Tested:** ComfyUI on the PC via the real builders; the buttons in headless WebKit at 390 px
   light and 320 px dark against the fake server. Not yet in the deployed app or on the iPhone.
@@ -1485,7 +1499,7 @@ working image. Results that land while it is open join it (`_renderPlaygroundGen
 How many → 1 per model (picks shared with ⚔️ Compare Models, max 4). Joe ran it across Qwen-Image 2.1,
 Krea-2 Turbo, MOSS-Image and Z-Image-Turbo on the PC; all four came back and looked good.
 
-## FLUX.3 Klein (`local/flux3-klein`) — deployed 2026-10-26
+## FLUX.3 Klein (`local/flux3-klein`) — deployed 2026-10-26, removed 2026-12-21
 
 **After deploying**, a generation sent from inside the proxy container through the gateway to
 the PC came back in 3.7 s (Klein) and 13 s (FIBO), and `/api/image/local-models` lists both.
@@ -1527,7 +1541,7 @@ scratch copy of the proxy; not through nginx/OCI, the browser or the iPhone.
 - **To finish (Joe):** Settings → Image API → Fetch models, add `local/flux3-klein`, tick "Natural-language prompts".
 - **Not built:** bounding-box layout prompts (`Flux3LayoutPrompt`; needs a box UI).
 
-## MOSS-Image edits + Bria FIBO 2.0 (`local/fibo-2`) — deployed 2026-10-26
+## MOSS-Image edits + Bria FIBO 2.0 (`local/fibo-2`) — deployed 2026-10-26, FIBO removed 2026-12-21
 
 From Joe's brief (`CardGenV2_new_image_models_brief.md`). ComfyUI on the PC is master `0b05cd8a`
 (2026-10-26), which has the core MOSS edit node (#17296) and FIBO 2.0 (#17240). Tested on the PC by
