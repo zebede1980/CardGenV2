@@ -1,13 +1,13 @@
 # CardGenV2 — where things stand
 
-Last updated 2026-12-21 (🧹 FIBO 2.0 and FLUX.3 Klein removed, **not deployed**; 🧪 SenseNova U1.6 added as `local/sensenova-u16`, deployed; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
+Last updated 2026-12-21 (🧹 FIBO 2.0 and FLUX.3 Klein removed, deployed; 🧪 SenseNova U1.6 added as `local/sensenova-u16`, deployed; MOSS edit report not reproduced; 🧠 backend thinking set on purpose, deployed; ✂️ cards cut off at the token limit: thinking turned off, deployed; 🖼️ big pictures fit the window on a computer + 💬 chat blank after the PIN fixed, both deployed; 🖼️ Character Gen Image section tidied: one 🎨 Look, no Style/Mood/Edit/Gen 4/Forge, deployed; 🔒 lock can't be scrolled past + Story Writer's bottom bar fixed, deployed; 🎲 Generate 4 steer box, deployed; 🎨 portrait → Playground → back, deployed; 📋 portrait paste works on a phone + 🎭 New character from the Playground working image, both deployed; ⤢ Extend rebuilt on Qwen Lightning with a green canvas, deployed; provider error reasons shown, deployed; 🖌️ Paint an area deployed; ✨ Edit + Reimagine merged, deployed; ⤢ Playground Extend deployed; 🎭 personas deployed; light card lists at app start + new app icon; Home character browser + AI tagging deployed, all 481 cards tagged; notification tap no longer replaces the open app, deployed; 🔊 Faster Kokoro deployed; Character Gen backend-driven phases 0–2 + server portrait deployed; 🔒 App lock PIN deployed; 🖼️ MiniMax H3-Image deployed; 🔔 push Stage 3 deployed; 📱 Home Screen app + push Stages 1–2 deployed; 💌 Messenger photos deployed; Messenger and the Adventure overhaul deployed 2026-11-08; Story Writer reader and story list portraits deployed). Branch `ChatTest`. MOSS-Image editing, Bria FIBO 2.0 and FLUX.3
 Klein deployed 2026-10-26 (`f837558`). Roleplay Chat variety work committed 2026-11-03. Auto-written stories, the
 output-token change, Qwen Lightning and Z-Image fp8 **deployed 2026-11-06 (`475442f`)**, with the earlier
 chat work, in one rebuild of frontend, proxy and storywriterbackend. Update this file when you ship
 something or find something worth remembering: it is the hand-over between machines, since
 Claude's own memory does not travel between them.
 
-## 🧹 FIBO 2.0 and FLUX.3 Klein removed (2026-12-21) — committed, not pushed or deployed
+## 🧹 FIBO 2.0 and FLUX.3 Klein removed (2026-12-21) — deployed 2026-12-21 (`ef65367`, proxy + frontend, `--no-deps`)
 
 Neither model's main files are on the PC any more, so both entries could only fail. Gone: their `LOCAL_COMFY_MODELS`
 entries and graph builders, Klein's edit-caption prompt (`writeEditCaption` now serves H3-Image only) and their
@@ -15,7 +15,7 @@ default ticks. To bring one back, see the commit before this one and the two sec
 - **Unknown `local/…` models are now refused** by the proxy (400, "isn't available on the local GPU"). Before, an id
   it didn't know, such as a removed model still in saved settings, went to the hosted provider with its prompt and
   pictures. Checked in `paint.test.js`.
-- **To finish (Joe):** after deploying (proxy + frontend), take `local/fibo-2` out of Settings → Image API if it's
+- **To finish (Joe):** take `local/fibo-2` out of Settings → Image API if it's
   still listed, and pick another model anywhere it was the default.
 - **PC clean-up the same day:** the three rejected Qwen LoRAs, `illustriousXL_v01` and the Forge-only models were
   deleted, so Roleplay Chat's Forge scene pictures won't work without a new Forge model. `qwen3vl_4b_int8_convrot`
