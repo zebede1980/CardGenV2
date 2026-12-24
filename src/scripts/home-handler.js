@@ -30,7 +30,9 @@ class HomeHandler {
             const saved = JSON.parse(localStorage.getItem(HomeHandler.BROWSE_KEY) || 'null');
             if (saved && typeof saved === 'object') {
                 if (HomeHandler.SORTS[saved.sort]) this.browse.sort = saved.sort;
-                if (['all', 'used', 'unused'].includes(saved.used)) this.browse.used = saved.used;
+                // The app title's link (/?open=home) opens Home unfiltered.
+                const plain = new URLSearchParams(location.search).get('open') === 'home';
+                if (!plain && ['all', 'used', 'unused'].includes(saved.used)) this.browse.used = saved.used;
                 this.browse.desc = !!saved.desc;
             }
         } catch (_) { /* private mode */ }
@@ -206,6 +208,16 @@ class HomeHandler {
             if(window.adventureHandler) window.adventureHandler.showView();
         });
 
+        // A plain click switches view in place, so a running generation isn't
+        // interrupted by a page load. Middle and Ctrl/Shift/Cmd clicks follow the link.
+        document.getElementById('app-title-link')?.addEventListener('click', (e) => {
+            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            this._clearFilters();
+            tabHome?.click();
+            window.scrollTo(0, 0);
+        });
+
         // ── The browser's bar ──
         const search = document.getElementById('home-search');
         const clear = document.getElementById('home-search-clear');
@@ -242,9 +254,7 @@ class HomeHandler {
                 const tags = this.browse.tags.includes(tag) ? this.browse.tags.filter((t) => t !== tag) : [...this.browse.tags, tag];
                 this._setBrowse({ tags });
             } else if (kind === 'clear') {
-                if (search) search.value = '';
-                if (clear) clear.hidden = true;
-                this._setBrowse({ q: '', used: 'all', tags: [], personas: false });
+                this._clearFilters();
             }
         });
         // A mouse wheel scrolls the chip row sideways (a trackpad already can).
@@ -330,6 +340,14 @@ class HomeHandler {
     }
 
     // ── Search, sort, filter ────────────────────────────────────────────────
+
+    _clearFilters() {
+        const search = document.getElementById('home-search');
+        const clear = document.getElementById('home-search-clear');
+        if (search) search.value = '';
+        if (clear) clear.hidden = true;
+        this._setBrowse({ q: '', used: 'all', tags: [], personas: false });
+    }
 
     _setBrowse(change) {
         const before = { ...this.browse };

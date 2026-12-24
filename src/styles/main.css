@@ -118,6 +118,11 @@ body {
     background-clip: text;
 }
 
+.title a {
+    color: inherit;
+    text-decoration: none;
+}
+
 .subtitle {
     color: var(--text-secondary);
     font-size: clamp(0.94rem, 1.4vw, 1.05rem);
